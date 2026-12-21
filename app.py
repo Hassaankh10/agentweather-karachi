@@ -76,9 +76,24 @@ stroke="#ff9600" stroke-width="4" stroke-dasharray="3 5"/>
 <path d="M17 36a8 8 0 0 1 0-16 11 11 0 0 1 21 1 7.5 7.5 0 0 1 0 15Z" fill="#1357bc" stroke="white" stroke-width="2"/>
 </svg>''')
 st.html(f"""<div class="brand"><strong>{logo}AgentWeather</strong><span>Forecast issued {local(data['issued_at'])} PKT</span></div>""")
-age = (datetime.now(timezone.utc) - issue).total_seconds() / 3600
-if age >= 2 or age < 0:
-    st.warning("Stale forecast · Check the issue time before using these predictions.")
+
+
+@st.fragment(run_every="2m")
+def freshness():
+    # A JSON-only deployment can leave an already open session on the old issue.
+    try:
+        updated = load("latest.json")["issued_at"]
+    except (OSError, KeyError, ValueError, TypeError):
+        st.warning("Refresh unavailable. Showing the last loaded forecast.")
+        return
+    if updated != data["issued_at"]:
+        st.rerun()
+    age = (datetime.now(timezone.utc) - issue).total_seconds() / 3600
+    if age >= 2 or age < 0:
+        st.warning("Stale forecast · Check the issue time before using these predictions.")
+
+
+freshness()
 forecast, activity, explorer, models = st.tabs([":material/calendar_month: Forecast",
     ":material/smart_toy: Agent activity", ":material/database: Data explorer", ":material/insights: Model insights"])
 
