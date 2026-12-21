@@ -23,6 +23,11 @@ def local(stamp):
     return datetime.fromisoformat(stamp).astimezone(PKT).strftime("%d %b %Y · %H:%M")
 
 
+def icon(svg):
+    image = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')
+    return '<img alt="" src="data:image/svg+xml;base64,' + base64.b64encode(image.encode()).decode() + '">'
+
+
 def load(name):
     return json.loads((ROOT / name).read_text())
 
@@ -46,7 +51,7 @@ st.html("""<style>
 .strip>div{flex:auto;display:flex;align-items:center;justify-content:center;gap:12px;border-right:1px solid #dbe5f0}
 .strip>div:last-child{border:0}.strip b{font-size:21px;display:block}
 @media(max-width:680px){.stMainBlockContainer{padding:3.4rem 1rem}
-.strip>div{min-width:33%;gap:6px}.strip b{font-size:15px}.strip svg{width:21px}
+.strip>div{min-width:33%;gap:6px}.strip b{font-size:15px}.strip img{width:21px}
 .sky{padding:16px;background-size:cover;background-position:60% center}
 .sky p{font-size:14px}.brand{gap:6px}.stTabs [role=tab]{padding:8px}}
 </style>""")
@@ -65,11 +70,12 @@ except (OSError, KeyError, ValueError, TypeError):
     st.error("Karachi forecast unavailable. A complete 24-hour issue has yet to arrive.")
     st.stop()
 
-st.html(f"""<div class="brand"><strong><svg width="46" height="38" viewBox="0 0 46 38">
+logo = icon('''<svg width="46" height="38" viewBox="0 0 46 38">
 <circle cx="15" cy="16" r="9" fill="#ffa20b"/><circle cx="15" cy="16" r="13" fill="none"
 stroke="#ff9600" stroke-width="4" stroke-dasharray="3 5"/>
 <path d="M17 36a8 8 0 0 1 0-16 11 11 0 0 1 21 1 7.5 7.5 0 0 1 0 15Z" fill="#1357bc" stroke="white" stroke-width="2"/>
-</svg>AgentWeather</strong><span>Forecast issued {local(data['issued_at'])} PKT</span></div>""")
+</svg>''')
+st.html(f"""<div class="brand"><strong>{logo}AgentWeather</strong><span>Forecast issued {local(data['issued_at'])} PKT</span></div>""")
 age = (datetime.now(timezone.utc) - issue).total_seconds() / 3600
 if age >= 2 or age < 0:
     st.warning("Stale forecast · Check the issue time before using these predictions.")
@@ -91,7 +97,7 @@ with forecast:
         ("PM₂.₅ AQI", f"{first.aqi:.0f}", "M3 21Q7 14 16 9M6 17Q0 5 21 3Q21 23 6 17", "#138867"),
         ("UV index", f"{first.uv_index:.1f}", "M12 7a5 5 0 1 0 .01 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2", "#f18b00")]
     st.html('<div class="strip">' + ''.join(
-        f'<div><svg width="34" height="34" viewBox="0 0 24 24"><path fill="none" stroke="{color}" stroke-width="1.65" stroke-linecap="round" d="{path}"/></svg><div><span>{label}</span><b>{value}</b></div></div>'
+        '<div>' + icon(f'<svg width="34" height="34" viewBox="0 0 24 24"><path fill="none" stroke="{color}" stroke-width="1.65" stroke-linecap="round" d="{path}"/></svg>') + f'<div><span>{label}</span><b>{value}</b></div></div>'
         for label, value, path, color in items) + '</div>')
     with st.container(border=True):
         a, b = st.columns([3, 1])
@@ -107,7 +113,7 @@ with forecast:
             y=alt.Y("Forecast:Q", scale=alt.Scale(domain=[max(0, low-pad), high+pad]), title=unit),
             tooltip=["Time:N", alt.Tooltip("Forecast:Q", title=unit, format=".3f")])
         area = chart.mark_area(color=BLUE, opacity=.10).encode(y2=alt.Y2(datum=max(0, low-pad)))
-        line = chart.mark_line(color=BLUE, strokeWidth=3, point=alt.OverlayMarkDef(fill="white", size=40))
+        line = chart.mark_line(color=BLUE, strokeWidth=3, point=alt.OverlayMarkDef(fill="white", stroke=BLUE, strokeWidth=2, size=38))
         st.altair_chart((area+line).properties(height=220).configure_view(stroke=None), width="stretch")
         with st.expander("All 24 hours and eight outputs"):
             st.dataframe(hours.rename(columns=LABELS).round(3), width="stretch")
