@@ -148,12 +148,6 @@ def phase_at(when):
     return "night"
 
 
-@lru_cache(maxsize=3)
-def skyline(phase):
-    variant = {"dawn": "-twilight", "dusk": "-twilight", "night": "-night"}.get(phase, "")
-    return base64.b64encode((ROOT / f"karachi{variant}.jpg").read_bytes()).decode()
-
-
 @st.fragment(run_every="2m")
 def freshness(phase, previewing):
     # JSON-only deployments must also update sessions that are already open.
@@ -190,7 +184,11 @@ navigation = st.components.v2.component(
     "agentweather_refraction", html='<span hidden></span>', js=(ROOT / "refraction.js").read_text(),
 )(
     key="aw_refraction",
-    data={"pages": [{"icon": icon, "name": name} for icon, name in PAGES], "metrics": METRIC_GLYPHS},
+    data={
+        "pages": [{"icon": icon, "name": name} for icon, name in PAGES],
+        "metrics": METRIC_GLYPHS,
+        "hour_scenes": [phase_at(hour) for hour in hours.index],
+    },
     on_navigate_change=lambda: None,
 )
 if isinstance(navigation.navigate, int) and 0 <= navigation.navigate < len(tab_labels):
@@ -206,7 +204,6 @@ with forecast:
                 and datetime.fromisoformat(e["first_target_at"]) <= target <= datetime.fromisoformat(e["last_target_at"])), None)
     severity = air["severity"] if air else "normal"
     air_tag = badge(f"Air quality {severity} · PM₂.₅ AQI {aqi}", severity)
-    sky = skyline(phase)
     forecast_label = "Preview" if previewing else "Forecast"
     rain = "Rain likely" if first.rain_occurrence >= 70 else "Low rain chance" if first.rain_occurrence < 25 else "Possible rain"
     st.html(f"""<div class="aw-between"><div><h1 class="aw-title large">Karachi, Pakistan</h1>
@@ -215,7 +212,11 @@ with forecast:
         <div class="aw-value">{first.temperature_c:.1f}°C<span>{rain}</span></div>
         <div class="aw-muted">Sunrise {sunrise:%H:%M} · Sunset {sunset:%H:%M} PKT</div>
         <div class="aw-muted">24h high <strong>{temp.max():.1f}°</strong>　·　Low <strong>{temp.min():.1f}°</strong></div></div>
-        <div class="aw-art" style="background-image:url(data:image/jpeg;base64,{sky})"></div></article>""")
+        <div class="aw-art" aria-hidden="true">
+            <img data-art="day" src="app/static/karachi.jpg" alt="" loading="eager">
+            <img data-art="twilight" src="app/static/karachi-twilight.jpg" alt="" loading="eager">
+            <img data-art="night" src="app/static/karachi-night.jpg" alt="" loading="eager">
+        </div></article>""")
     with st.expander("Preview all 24 hours", icon=":material/schedule:"):
         with st.container(key="aw_hour_preview"):
             enabled = st.toggle("Preview a forecast hour", key="preview_enabled",

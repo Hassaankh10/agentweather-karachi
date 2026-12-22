@@ -46,7 +46,7 @@ function displacement(doc, width, height, radius, rim) {
     return canvas.toDataURL();
 }
 
-function mountNavigation(doc, view, { pages, metrics }, navigate) {
+function mountNavigation(doc, view, { pages, metrics, hour_scenes }, navigate) {
     const nav = doc.createElement('nav');
     nav.className = 'aw-mobile-nav';
     nav.setAttribute('aria-label', 'Dashboard');
@@ -110,6 +110,26 @@ function mountNavigation(doc, view, { pages, metrics }, navigate) {
         }
     }
 
+    const previewSlider = '.st-key-aw_hour_preview input[type="range"]';
+    // Retain decoded image references even when Streamlit replaces the forecast HTML.
+    const artwork = new Map();
+    function syncScene() {
+        for (const image of doc.querySelectorAll('.aw-art img')) {
+            if (!artwork.has(image.src)) {
+                artwork.set(image.src, image);
+                image.decode().catch(() => {});
+            }
+        }
+        const slider = doc.querySelector(previewSlider);
+        if (!slider || slider.disabled) return;
+        const phase = hour_scenes[Number(slider.value)];
+        const header = doc.querySelector('.aw-head');
+        const hero = doc.querySelector('.aw-hero');
+        if (!phase || !header || !hero) return;
+        header.dataset.phase = phase;
+        hero.dataset.scene = phase;
+    }
+
     function tabs() {
         return doc.querySelector('.stTabs [role="tablist"]');
     }
@@ -117,6 +137,7 @@ function mountNavigation(doc, view, { pages, metrics }, navigate) {
     let previousPage = -1;
     function sync() {
         syncControlGlyphs();
+        syncScene();
         const list = tabs();
         if (!list || list.children.length !== pages.length) return;
         if (list.nextElementSibling !== nav) list.after(nav);
@@ -140,13 +161,17 @@ function mountNavigation(doc, view, { pages, metrics }, navigate) {
 
     const observer = new view.MutationObserver(sync);
     observer.observe(doc.body, {
-        childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'value'],
+        childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-valuetext', 'disabled', 'value'],
     });
-    doc.addEventListener('input', syncControlGlyphs);
+    function onInput(event) {
+        if (event.target.matches(previewSlider)) syncScene();
+        else syncControlGlyphs();
+    }
+    doc.addEventListener('input', onInput);
     sync();
     return () => {
         observer.disconnect();
-        doc.removeEventListener('input', syncControlGlyphs);
+        doc.removeEventListener('input', onInput);
         doc.removeEventListener('pointerdown', dismiss);
         doc.removeEventListener('focusin', dismiss);
         nav.remove();

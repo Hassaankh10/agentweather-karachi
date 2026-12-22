@@ -8,3 +8,6 @@ borderColor = "#DADDE8"
 
 [client]
 toolbarMode = "minimal"
+
+[server]
+enableStaticServing = true
