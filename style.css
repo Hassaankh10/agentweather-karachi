@@ -27,7 +27,7 @@
 .stMainBlockContainer { max-width:1840px; padding:0 clamp(22px, 2.6vw, 48px) 40px }
 .stApp:has([data-testid="stHeader"] button) .stMainBlockContainer { padding-top:60px }
 .stApp [data-testid="stToolbar"] { top:0 }
-.stApp [data-testid="stMarkdownContainer"] p, .stApp [data-baseweb="select"] * { font-family:var(--body) }
+.stApp [data-testid="stMarkdownContainer"] p { font-family:var(--body) }
 .stApp [data-testid="stCaptionContainer"] p { font-size:13px; line-height:1.5; color:var(--muted) }
 .stApp [data-testid="stHeading"] :is(h1,h2,h3), .aw-title {
     font:600 20px/1.3 var(--display); letter-spacing:-.3px; padding:0; margin:0;
@@ -75,9 +75,61 @@
 .stApp .stTabs [role="tab"]:focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
 .stApp [role="tabpanel"] { padding-top:28px }
 .stApp [role="tabpanel"] > div > [data-testid="stVerticalBlock"] { gap:22px }
-.stApp [data-baseweb="select"] > div { min-height:44px; background:var(--glass-inset); border:.5px solid #52647b40; border-radius:14px }
-.stApp [data-baseweb="select"]:focus-within > div { outline:2px solid #06c }
-.stApp [data-baseweb="select"] [role="combobox"] { font-size:16px }
+/* Streamlit renders a React Aria group, with the open menu portaled to body. */
+:root {
+    --control-fill: linear-gradient(158deg, #ffffffb8 2%, #f9fbff56 38%, #c6d7f65e 78%, #ffffff92);
+    --control-solid: #edf2fa;
+    --control-rim: linear-gradient(145deg, #fff 5%, #ffffff9e 24%, #6a8abb4d 57%, #ffffffdc 94%);
+    --control-shadow: 0 7px 20px #3c5b8626, 0 1px 3px #37497620, inset 0 2px 3px #ffffffa0, inset 0 -3px 5px #6492be20;
+}
+[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"]),
+[data-testid="stSelectboxVirtualDropdown"] {
+    background:var(--control-fill);
+    border:0;
+    box-shadow:var(--control-shadow);
+    -webkit-backdrop-filter:saturate(155%) blur(14px);
+    backdrop-filter:saturate(155%) blur(14px);
+}
+[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"]) {
+    position:relative; min-height:48px; padding:4px 5px 4px 15px; gap:8px; border-radius:28px;
+}
+[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"])::before,
+[data-testid="stSelectboxVirtualDropdown"]::before {
+    content:""; position:absolute; inset:0; border-radius:inherit; padding:1.5px; pointer-events:none;
+    background:var(--control-rim);
+    mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+[data-testid="stSelectbox"] [role="combobox"] {
+    min-width:0; padding:0; background:transparent;
+    color:var(--ink); font:600 15px/20px var(--body);
+}
+[data-testid="stSelectbox"] button[aria-haspopup="listbox"] {
+    flex:0 0 44px; width:44px; height:44px; border-radius:50%;
+    background:linear-gradient(155deg, #ffffffcf, #e2edfe58);
+    box-shadow:inset 0 1px 1px #ffffffe0, 0 1px 4px #40587e25;
+    color:#203a57;
+}
+[data-testid="stSelectbox"] button[aria-haspopup="listbox"]:hover { background:#ffffffbe }
+[data-testid="stSelectbox"] button[aria-haspopup="listbox"]:active { background:#dbe7fa }
+[data-testid="stSelectbox"] button[aria-expanded="true"] svg { transform:rotate(180deg) }
+[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"]:focus-visible) {
+    outline:2px solid var(--blue); outline-offset:3px;
+}
+[data-testid="stSelectboxVirtualDropdown"] {
+    background:linear-gradient(155deg, #fffffff0, #e5eeffe8);
+    border-radius:22px;
+    padding:5px;
+    color:#191c22;
+}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] {
+    border-radius:14px;
+    color:#191c22;
+}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:is([aria-selected="true"], [data-focused], [data-hovered]) {
+    background:#dae8fb;
+    color:#004e9f;
+}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] [data-item-hl] { color:inherit }
 .stApp [data-testid="stSegmentedControl"] button { min-height:44px; min-width:44px; border-radius:24px; font-size:13px }
 /* One frosted surface per panel keeps nested controls and tables legible. */
 .stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"]) {
@@ -187,16 +239,23 @@
 
 .stApp .stTabs [role="tab"]:active,
 .stApp [data-testid="stSegmentedControl"] button:active,
-.stApp [data-baseweb="select"] > div:active,
 .aw-window summary:active { background:#dce5f4 }
 .aw-window summary { min-height:44px }
 .aw-stamp.old { background:#fff4df }
 
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
     .stApp { --glass:var(--glass-solid); --glass-pane:#f4f7fc; --glass-inset:#edf2fa }
+    [data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"]),
+    [data-testid="stSelectboxVirtualDropdown"] { background:var(--control-solid) }
 }
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
     .stApp { --glass:var(--glass-solid); --glass-pane:#f4f7fc; --glass-inset:#edf2fa }
+    [data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"]),
+    [data-testid="stSelectboxVirtualDropdown"] {
+        background:var(--control-solid);
+        -webkit-backdrop-filter:none;
+        backdrop-filter:none;
+    }
     .stApp .stTabs [role="tablist"],
     .stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"]) {
         -webkit-backdrop-filter:none;
@@ -205,6 +264,8 @@
 }
 @media (prefers-contrast:more) {
     .stApp { --muted:#272b33; --edge:#737884; --blue:#003f82 }
+    [data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"]),
+    [data-testid="stSelectboxVirtualDropdown"] { border:1px solid #737884 }
     .stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"], [role="tablist"]) { border-color:var(--edge) }
     .stApp .stTabs [role="tab"][aria-selected="true"] { box-shadow:inset 0 0 0 1px var(--blue) }
 }
