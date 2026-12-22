@@ -1,6 +1,7 @@
 """Public Karachi forecast viewer. Runs without provider credentials."""
 import base64
 import json
+from html import escape
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -15,7 +16,7 @@ LABELS = {"temperature_c": "Temperature (°C)", "humidity_pct": "Humidity (%)",
           "rain_occurrence": "Rain chance (%)", "rain_mm": "Rainfall (mm/h)",
           "wind_mps": "Wind speed (m/s)", "wind_deg": "Direction (°)",
           "aqi": "PM₂.₅ AQI", "uv_index": "UV index"}
-BLUE = "#0862df"
+BLUE = "#0066CC"
 st.set_page_config(page_title="Karachi · AgentWeather", page_icon="🌤️", layout="wide")
 
 
@@ -32,29 +33,7 @@ def load(name):
     return json.loads((ROOT / name).read_text())
 
 
-st.html("""<style>
-.stMainBlockContainer{max-width:1170px;padding:3rem 1.6rem 4rem}
-.stApp{background:white;color:#102448}
-.stTabs [role=tablist]{gap:clamp(8px,4vw,50px)}
-.stTabs [role=tab]{padding:10px 14px;height:48px}
-.stTabs [aria-selected=true]{color:#075adb;background:#edf5ff;border-radius:9px 9px 0 0}
-.stTabs [aria-selected=true] p{font-weight:650}
-.stTabs [data-baseweb=tab-highlight]{background:#075adb}
-.stTabs [role=tabpanel]{padding-top:12px}
-.brand,.strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.brand strong{font-size:26px;letter-spacing:-.9px;display:flex;gap:11px;align-items:center}
-.brand span,.strip span{color:#405878;font-size:14px}
-.sky{padding:24px 30px;background-size:100% 100%;border-radius:18px;background-color:#e2f3ff}
-.sky strong{font-size:clamp(50px,6vw,80px);letter-spacing:-4px;line-height:1.2}
-.sky p{margin:4px 0;font-size:17px}
-.strip{border:1px solid #dbe5f0;border-radius:14px;padding:16px 0;row-gap:14px}
-.strip>div{flex:auto;display:flex;align-items:center;justify-content:center;gap:12px;border-right:1px solid #dbe5f0}
-.strip>div:last-child{border:0}.strip b{font-size:21px;display:block}
-@media(max-width:680px){.stMainBlockContainer{padding:3.4rem 1rem}
-.strip>div{min-width:33%;gap:6px}.strip b{font-size:15px}.strip img{width:21px}
-.sky{padding:16px;background-size:cover;background-position:60% center}
-.sky p{font-size:14px}.brand{gap:6px}.stTabs [role=tab]{padding:8px}}
-</style>""")
+st.html(ROOT / "style.css")
 try:
     data = load("latest.json")
     hours = pd.DataFrame.from_dict(data["hours"], orient="index").sort_index()
@@ -70,115 +49,218 @@ except (OSError, KeyError, ValueError, TypeError):
     st.error("Karachi forecast unavailable. A complete 24-hour issue has yet to arrive.")
     st.stop()
 
-logo = icon('''<svg width="46" height="38" viewBox="0 0 46 38">
-<circle cx="15" cy="16" r="9" fill="#ffa20b"/><circle cx="15" cy="16" r="13" fill="none"
-stroke="#ff9600" stroke-width="4" stroke-dasharray="3 5"/>
-<path d="M17 36a8 8 0 0 1 0-16 11 11 0 0 1 21 1 7.5 7.5 0 0 1 0 15Z" fill="#1357bc" stroke="white" stroke-width="2"/>
-</svg>''')
-st.html(f"""<div class="brand"><strong>{logo}AgentWeather</strong><span>Forecast issued {local(data['issued_at'])} PKT</span></div>""")
+PATHS = {
+    "Humidity": "M12 2Q4 12 4 15a8 8 0 0 0 16 0Q20 12 12 2 M8 15q0 3 3 4",
+    "Rain chance": "M5 14a4 4 0 0 1 0-8a7 7 0 0 1 14 1a4 4 0 0 1 0 7Z M7 18l-2 4m8-4-2 4m8-4-2 4",
+    "Wind": "M2 8H12a3 3 0 1 0-3-3 M2 12H19a3 3 0 1 0-3-3 M3 16H13a3 3 0 1 1-3 3",
+    "PM₂.₅ AQI": "M3 21Q7 14 16 9M6 17Q0 5 21 3Q21 23 6 17",
+    "UV index": "M12 7a5 5 0 1 0 .01 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+    "Latest report": "M3 3h18v18H3zM7 8h10M7 12h10M7 16h6",
+    "Predictions generated": "M14 2L4 14h7l-1 8 10-12h-7z",
+    "Active alerts": "M5 15V9a7 7 0 1 1 14 0v6l2 2H3zM10 20q2 3 4 0",
+    "Drift events": "M12 2L3 6v5q1 7 9 11 8-4 9-11V6zM8 12l3 3 5-6",
+}
+
+
+def symbol(name, color=BLUE):
+    return icon(f'<svg width="21" height="21" viewBox="0 0 24 24"><path fill="none" stroke="{color}" '
+                f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="{PATHS[name]}"/></svg>')
+
+
+def badge(label, tone="quiet"):
+    return f'<span class="aw-badge {escape(tone)}">{escape(label)}</span>'
+
+
+def heading(title, subtitle="", tag="", large=False):
+    size = 1 if large else 2
+    st.html(f'<div class="aw-between"><div><h{size} class="aw-title {"large" if large else ""}">'
+            f'{escape(title)}</h{size}><div class="aw-muted">{escape(subtitle)}</div></div>{tag}</div>')
+
+
+def card(name, value, note="", tag="", tone=""):
+    color = {"warning": "#b45309", "severe": "#ba1a1a", "normal": "#1a7f37"}.get(tone, BLUE)
+    return (f'<article class="aw-stat {escape(tone)}"><div class="aw-between">{name}{symbol(name, color)}</div>'
+            f'<div class="aw-value">{value}{tag}</div><div class="aw-muted">{escape(note)}</div></article>')
+
+
+def table(frame, label, selected=None):
+    """Scrollable tables with text labels for every color-coded state."""
+    def cell(key, value):
+        if pd.isna(value):
+            return "—"
+        if key in ("Groq status", "Status"):
+            tone = {"skipped": "quiet", "insufficient_samples_or_reference": "quiet",
+                    "above_threshold": "warning", "normal": "normal", "success": "success",
+                    "not_configured": "not_configured"}.get(value, "failed")
+            text = "Insufficient data" if value == "insufficient_samples_or_reference" else value.replace("_", " ")
+            return badge(text, tone)
+        return escape(str(value))
+
+    headers = "".join(f'<th scope="col">{escape(str(k))}</th>' for k in frame.columns)
+    body = []
+    for row in frame.itertuples(index=False, name=None):
+        chosen = selected is not None and row[0] == selected
+        cells = [cell(k, v) for k, v in zip(frame.columns, row)]
+        if chosen:
+            cells[0] += badge("Selected", "normal")
+        body.append('<tr class="' + ("chosen" if chosen else "") + '"><td>' + "</td><td>".join(cells) + "</td></tr>")
+    st.html(f'<div class="aw-scroll" tabindex="0" role="region" aria-label="{escape(label)}">'
+            f'<table><thead><tr>{headers}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+
+
+def plot(chart, height=220):
+    styled = (chart.properties(height=height, background="transparent")
+              .configure_view(stroke=None)
+              .configure_axis(domain=False, ticks=False, gridColor="#e6e8f1", labelColor="#414753",
+                              labelFontSize=11, labelPadding=9, title=None))
+    st.altair_chart(styled, width="stretch", theme=None)
+
+
+logo = icon('''<svg width="25" height="25" viewBox="0 0 24 24">
+<g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="4"/>
+<path d="M9 1v1M1 9h1M3.4 3.4l1 1m10-1-1 1M3 15l1-1"/></g>
+<path fill="#dfe8ff" stroke="#0066cc" d="M8 21a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1-1 8Z"/></svg>''')
 
 
 @st.fragment(run_every="2m")
 def freshness():
-    # A JSON-only deployment can leave an already open session on the old issue.
+    # JSON-only deployments must also update sessions that are already open.
     try:
         updated = load("latest.json")["issued_at"]
     except (OSError, KeyError, ValueError, TypeError):
-        st.warning("Refresh unavailable. Showing the last loaded forecast.")
-        return
-    if updated != data["issued_at"]:
+        updated = None
+    if updated and updated != data["issued_at"]:
         st.rerun()
-    age = (datetime.now(timezone.utc) - issue).total_seconds() / 3600
-    if age >= 2 or age < 0:
+    stale = not 0 <= (datetime.now(timezone.utc) - issue).total_seconds() < 7200
+    stamp = issue.astimezone(PKT)
+    st.html(f'<div class="aw-head"><div class="aw-brand"><div class="aw-logo">{logo}</div>'
+            f'<div>AgentWeather<small>Karachi, Pakistan</small></div></div>'
+            f'<div class="aw-stamp {"old" if stale or not updated else ""}">Issued {stamp:%d %b · %H:%M} PKT</div></div>')
+    if not updated:
+        st.warning("Refresh unavailable. Showing the last loaded forecast.")
+    if stale:
         st.warning("Stale forecast · Check the issue time before using these predictions.")
 
 
 freshness()
-forecast, activity, explorer, models = st.tabs([":material/calendar_month: Forecast",
-    ":material/smart_toy: Agent activity", ":material/database: Data explorer", ":material/insights: Model insights"])
+forecast, activity, explorer, models = st.tabs([":material/partly_cloudy_day: Forecast",
+    ":material/smart_toy: Agent activity", ":material/database: Data explorer", ":material/monitoring: Model insights"])
 
 with forecast:
-    st.title("Karachi, Pakistan", anchor=False)
-    sky = base64.b64encode((ROOT / "karachi.png").read_bytes()).decode()
     first = hours.iloc[0]
     temp = hours.temperature_c
-    st.html(f"""<div class="sky" style="background-image:linear-gradient(90deg,#e5f4ff 0%,#e5f4ffcc 20%,transparent 48%),url(data:image/png;base64,{sky})">
-        <strong>{first.temperature_c:.1f}°C</strong><p>Forecast for {hours.index[0]:%d %b · %H:%M} PKT</p>
-        <p>24h high <b>{temp.max():.1f}°</b>　 Low <b>{temp.min():.1f}°</b></p></div>""")
-    items = [
-        ("Humidity", f"{first.humidity_pct:.0f}%", "M12 2Q4 12 4 15a8 8 0 0 0 16 0Q20 12 12 2 M8 15q0 3 3 4", BLUE),
-        ("Rain chance", f"{first.rain_occurrence:.1f}%", "M5 14a4 4 0 0 1 0-8a7 7 0 0 1 14 1a4 4 0 0 1 0 7Z M7 18l-2 4m8-4-2 4m8-4-2 4", BLUE),
-        ("Wind", f"{first.wind_mps:.1f} m/s", "M1 8H12a3 3 0 1 0-3-3 M1 12H19a3 3 0 1 0-3-3 M3 16H13a3 3 0 1 1-3 3", BLUE),
-        ("PM₂.₅ AQI", f"{first.aqi:.0f}", "M3 21Q7 14 16 9M6 17Q0 5 21 3Q21 23 6 17", "#138867"),
-        ("UV index", f"{first.uv_index:.1f}", "M12 7a5 5 0 1 0 .01 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2", "#f18b00")]
-    st.html('<div class="strip">' + ''.join(
-        '<div>' + icon(f'<svg width="34" height="34" viewBox="0 0 24 24"><path fill="none" stroke="{color}" stroke-width="1.65" stroke-linecap="round" d="{path}"/></svg>') + f'<div><span>{label}</span><b>{value}</b></div></div>'
-        for label, value, path, color in items) + '</div>')
-    with st.container(border=True):
-        a, b = st.columns([3, 1])
-        a.subheader("Hourly forecast", anchor=False)
+    aqi = round(first.aqi)
+    air = next((e for e in data["alerts"] if e["hazard"] == "air_quality"
+                and datetime.fromisoformat(e["first_target_at"]) == hours.index[0]), None)
+    severity = air["severity"] if air else "normal"
+    air_tag = badge(f"Air quality {severity} · PM₂.₅ AQI {aqi}", severity)
+    sky = base64.b64encode((ROOT / "karachi.jpg").read_bytes()).decode()
+    rain = "Rain likely" if first.rain_occurrence >= 70 else "Low rain chance" if first.rain_occurrence < 25 else "Possible rain"
+    st.html(f"""<div class="aw-between"><div><h1 class="aw-title large">Karachi, Pakistan</h1>
+        <div class="aw-muted">24-hour autonomous forecast · Next hour {hours.index[0]:%H:%M} PKT</div></div>{air_tag}</div>
+        <article class="aw-panel aw-hero"><div class="aw-hero-copy"><small>Forecast for {hours.index[0]:%d %b · %H:%M} PKT</small>
+        <div class="aw-value">{first.temperature_c:.1f}°C<span>{rain}</span></div>
+        <div class="aw-muted">24h high <strong>{temp.max():.1f}°</strong>　·　Low <strong>{temp.min():.1f}°</strong></div></div>
+        <div class="aw-art" style="background-image:url(data:image/jpeg;base64,{sky})"></div></article>""")
+    direction = "N NE E SE S SW W NW".split()[int((first.wind_deg + 22.5) // 45) % 8]
+    cards = [
+        card("Humidity", f"{first.humidity_pct:.0f}%", f"24h range {hours.humidity_pct.min():.0f}–{hours.humidity_pct.max():.0f}%"),
+        card("Rain chance", f"{first.rain_occurrence:.1f}%", f"{first.rain_mm:.2f} mm forecast"),
+        card("Wind", f"{first.wind_mps:.1f} m/s", f"From {direction} · {first.wind_deg:.0f}°"),
+        card("PM₂.₅ AQI", aqi, "US EPA NowCast", badge(severity.title(), severity), severity),
+        card("UV index", f"{first.uv_index:.1f}", f"24h peak {hours.uv_index.max():.1f}"),
+    ]
+    st.html('<div class="aw-grid">' + ''.join(cards) + '</div>')
+    with st.container(key="awcard_hourly"):
+        a, b = st.columns([3, 1], vertical_alignment="center")
+        with a:
+            heading("Hourly forecast", "24-hour trajectory · Hour ending PKT")
         metric = b.selectbox("Hourly metric", LABELS.keys(), format_func=LABELS.get, label_visibility="collapsed")
         unit = LABELS[metric]
         points = pd.DataFrame({"Hour": hours.index.strftime("%H:%M"), "Time": hours.index.strftime("%d %b %H:%M"),
                                "Forecast": hours[metric].values})
         low, high = points.Forecast.min(), points.Forecast.max()
         pad = max(.05, (high-low)*.2)
+        bottom = low - pad if metric == "temperature_c" else max(0, low-pad)
         chart = alt.Chart(points).encode(
-            x=alt.X("Hour:O", sort=None, axis=alt.Axis(labelAngle=0, values=list(points.Hour[::3])), title="Hour ending · PKT"),
-            y=alt.Y("Forecast:Q", scale=alt.Scale(domain=[max(0, low-pad), high+pad]), title=unit),
+            x=alt.X("Hour:O", sort=None, axis=alt.Axis(labelAngle=0, values=list(points.Hour[::3]), labelOverlap=True)),
+            y=alt.Y("Forecast:Q", scale=alt.Scale(domain=[bottom, high+pad], nice=False), axis=alt.Axis(tickCount=5)),
             tooltip=["Time:N", alt.Tooltip("Forecast:Q", title=unit, format=".3f")])
-        area = chart.mark_area(color=BLUE, opacity=.10).encode(y2=alt.Y2(datum=max(0, low-pad)))
-        line = chart.mark_line(color=BLUE, strokeWidth=3, point=alt.OverlayMarkDef(fill="white", stroke=BLUE, strokeWidth=2, size=38))
-        st.altair_chart((area+line).properties(height=220).configure_view(stroke=None), width="stretch")
-        with st.expander("All 24 hours and eight outputs"):
-            st.dataframe(hours.rename(columns=LABELS).round(3), width="stretch")
+        fill = alt.Gradient(gradient="linear", x1=0, x2=0, y1=0, y2=1,
+                            stops=[alt.GradientStop(color="#cce5ff", offset=0), alt.GradientStop(color="#fff", offset=1)])
+        area = chart.mark_area(color=fill).encode(y2=alt.Y2(datum=bottom))
+        line = chart.mark_line(color=BLUE, strokeWidth=3, point=alt.OverlayMarkDef(fill="white", stroke=BLUE, strokeWidth=2, size=48))
+        plot(area+line, 205)
+        with st.expander("All 24 hours and eight outputs", icon=":material/table_rows:"):
+            hourly = hours.rename(columns=LABELS).round(3)
+            hourly.insert(0, "Hour ending (PKT)", hours.index.strftime("%d %b · %H:%M"))
+            table(hourly, "Hourly forecast")
     report = data["report"]
-    with st.container(border=True):
-        st.subheader(":material/article: Latest report", anchor=False)
-        if report:
-            st.caption(f"{local(report['issued_at'])} PKT · " + ("Groq lead" if report["source"] == "groq" else "Deterministic fallback"))
-            st.write("**" + report["headline"] + "**")
-            st.write(report["body"])
-        else:
-            st.info("No report available.")
-    st.caption("Rain and UV predictions use archive proxy targets. Validation measures agreement with those estimates. These project forecasts are experimental.")
+    if report:
+        source = "Groq lead" if report["source"] == "groq" else "Deterministic fallback"
+        st.html(f"""<article class="aw-panel aw-report"><div class="aw-between">
+            <h2 class="aw-title">{symbol("Latest report")}Latest report</h2>
+            <span class="aw-muted">{source} · {local(report['issued_at'])} PKT</span></div>
+            <h3>{escape(report['headline'])}</h3><div class="aw-copy">{escape(report['body'])}</div></article>""")
+    else:
+        st.info("No report available.")
+    st.caption("Experimental forecasts. Rain and UV validation measures agreement with archive proxies.")
 
 with activity:
-    st.header("Agent activity", anchor=False)
-    st.write(f"Forecast completed · 192 predictions · {len(data['alerts'])} alerts · {len(data['events'])} drift events")
-    for event in data["alerts"]:
-        name = event["hazard"].replace("_", " ").title()
-        with st.expander(f"{name} · {event['severity']} · {local(event['first_target_at'])} – {local(event['last_target_at'])} PKT"):
-            st.write(f"Peak {event['peak_value']:.1f} {event['unit']} · Threshold {event['threshold']}")
-            for group, advice in event["advice"].items():
-                st.write(f"**{group.replace('_', ' ').title()}** · {advice}")
-    st.subheader("Report calls and failures")
+    alerts, events = data["alerts"], data["events"]
+    failures = data.get("failures")
+    status = badge("Failure history unavailable") if failures is None else badge(
+        f"{len(failures)} failures · Last 48 hours", "severe" if failures else "normal")
+    count = len(hours) * len(LABELS)
+    heading("Agent activity", f"Forecast completed · {count} predictions · {len(alerts)} alerts · {len(events)} drift events",
+            status, large=True)
+    st.html('<div class="aw-grid stats">' +
+            card("Predictions generated", count, "24 hours × 8 outputs") +
+            card("Active alerts", len(alerts), "Across the forecast window", tone="warning" if alerts else "normal") +
+            card("Drift events", len(events), "Data and model checks", tone="warning" if events else "normal") + '</div>')
+    windows = []
+    for event in alerts:
+        name = escape(event["hazard"].replace("_", " ").title())
+        tone = escape(event["severity"])
+        advice = "\n".join(f"<strong>{escape(group.replace('_', ' ').title())}</strong> · {escape(text)}"
+                           for group, text in event["advice"].items())
+        windows.append(f"""<details class="aw-window {tone}" {'open' if tone == 'severe' else ''}>
+            <summary class="aw-summary">{badge(tone.title(), tone)} {name}
+            <time>{local(event['first_target_at'])} – {local(event['last_target_at'])} PKT</time></summary>
+            <div class="aw-copy">Peak {event['peak_value']:.1f} {escape(event['unit'])} · Threshold {escape(str(event['threshold']))}
+            {advice}</div></details>""")
+    heading("Active alert windows", "Expand an alert for thresholds and guidance." if alerts else "No active alerts.")
+    if windows:
+        st.html("".join(windows))
+    heading("Report calls and failures", "Skipped means no new report was due. Failed or unconfigured calls use the deterministic fallback.")
     calls = pd.DataFrame(data["activity"])
     calls["time"] = calls.time.map(local)
-    st.dataframe(calls.rename(columns={"time":"Issue (PKT)", "groq":"Groq status"}), hide_index=True)
-    st.caption("Skipped means no new report was due. Unconfigured or failed calls use the deterministic fallback.")
-    st.subheader("Agent failures · last 48 hours")
-    if "failures" not in data:
-        st.caption("Failure history unavailable for this issue.")
-    elif data["failures"]:
-        errors = pd.DataFrame(data["failures"])
+    calls["latency_ms"] = calls.latency_ms.astype("Int64")
+    table(calls.rename(columns={"time": "Issue (PKT)", "alerts": "Alerts", "events": "Events",
+                                "groq": "Groq status", "latency_ms": "Latency (ms)"}), "Report calls")
+    if failures:
+        heading("Agent failures · last 48 hours")
+        errors = pd.DataFrame(failures)
         errors["time"] = errors.time.map(local)
-        st.dataframe(errors.rename(columns={"time": "Issue (PKT)", "stage": "Stage"}), hide_index=True)
-    else:
-        st.caption("No failures recorded through this issue.")
-    st.subheader("Drift monitoring")
-    for event in data["events"]:
+        table(errors.rename(columns={"time": "Issue (PKT)", "stage": "Stage"}), "Agent failures")
+    a, b = st.columns([3, 1], vertical_alignment="center")
+    with a:
+        heading("Drift monitoring", "Checks need at least 24 samples. A missing score means insufficient comparable data.")
+    scope = b.segmented_control("Drift type", ["All", "Data", "Model"], default="All", label_visibility="collapsed")
+    for event in events:
         st.warning(f"{event['metric']} · {event['type']} drift · {event['action']} · {local(event['time'])} PKT")
-    st.caption("Checks need at least 24 samples. A missing score means insufficient comparable data.")
-    st.dataframe(pd.DataFrame(data["checks"]), hide_index=True, height=602)
+    checks = pd.DataFrame(data["checks"])
+    if scope and scope != "All":
+        checks = checks[checks["type"] == scope.lower()]
+    table(checks.round(4).rename(columns=str.title), "Drift checks")
 
 history = load("history.json")
 with explorer:
-    st.header("Karachi · 2023–2024")
-    st.write("17,520 training examples · 24-hour lead · validation from 1 September 2024")
-    field = st.selectbox("Historical target", LABELS.keys(), format_func=LABELS.get)
+    a, b = st.columns([3, 1], vertical_alignment="bottom")
+    with a:
+        heading("Karachi · 2023–2024", "17,520 training examples · 24-hour lead · Validation from 1 September 2024", large=True)
+    field = b.selectbox("Historical target", LABELS.keys(), format_func=LABELS.get)
     entry = history[field]
-    st.caption("Target source · " + entry["shap"]["target_source"])
     if field in ("rain_mm", "rain_occurrence", "uv_index"):
         st.info("Archive proxy target. Scores measure agreement with modeled estimates. Only 13 wet validation hours were available.")
     monthly = pd.DataFrame.from_dict(entry["monthly"], orient="index", columns=["Target hours", "Monthly mean"])
@@ -188,29 +270,39 @@ with explorer:
         monthly["Monthly mean"] *= 100
     if field == "wind_deg":
         monthly = monthly.drop(columns="Monthly mean")
-    st.subheader("Monthly target coverage")
-    st.bar_chart(monthly["Target hours"], color=BLUE)
-    st.dataframe(monthly, height=300)
+    monthly = monthly.rename_axis("Month").reset_index().round(3)
+    with st.container(key="awcard_history"):
+        heading("Monthly target coverage", "Target source · " + entry["shap"]["target_source"], badge("Jan 2023 – Dec 2024"))
+        plot(alt.Chart(monthly).mark_bar(color=BLUE, cornerRadiusTopLeft=5, cornerRadiusTopRight=5).encode(
+            x=alt.X("Month:O", axis=alt.Axis(values=list(monthly.Month[::3]), labelAngle=0, labelOverlap=True)),
+            y="Target hours:Q", tooltip=list(monthly.columns)))
+    table(monthly, "Historical target coverage")
     st.caption("Months use Karachi target time. Empty hours have no usable label. Direction is circular, so its arithmetic mean is omitted.")
+
 with models:
-    st.header("Model insights")
-    output = st.selectbox("Model output", LABELS.keys(), format_func=LABELS.get)
+    a, b = st.columns([3, 1], vertical_alignment="bottom")
+    output = b.selectbox("Model output", LABELS.keys(), format_func=LABELS.get)
     result = history[output]
     x = result["shap"]
     family, version = data["models"][output]
-    st.write(f"Forecast model · {family} v{version}　 |　 Validation pairs · {result['pairs']:,}")
-    st.caption("September–December 2024 validation · Rain probability uses Brier score for selection. Other outputs use MAE. Rain and UV use archive proxies. Rain probability errors use a 0–1 scale.")
-    st.dataframe(pd.DataFrame(result["scores"]).T.round(5))
-    st.subheader("SHAP contributions · validation example")
-    st.write(f"{x['model_family']} v1 · {local(x['target_time'])} PKT · Prediction {x['prediction']:.4g}")
-    st.caption(f"Origin {local(x['origin'])} PKT · {x['target_source']} · Up to 12 strongest features by absolute component contribution. Positive values increase the explained output.")
-    for i, component in enumerate(x["output_components"]):
-        st.write(f"**{component}** · Base {x['base_values'][i]:.4g} · Explained value {x['explained_values'][i]:.4g}")
-        frame = pd.DataFrame([{"Feature": f["feature"], "SHAP": f["shap_values"][i]} for f in x["attributions"]])
-        st.altair_chart(alt.Chart(frame).mark_bar().encode(
-            y=alt.Y("Feature:N", sort="-x", title=None), x="SHAP:Q",
-            color=alt.condition(alt.datum.SHAP >= 0, alt.value(BLUE), alt.value("#d66827")),
-            tooltip=["Feature", "SHAP"]), width="stretch")
+    with a:
+        heading("Model insights", f"Forecast model · {family} v{version} · {result['pairs']:,} validation pairs", large=True)
+    heading("Model comparison", "September–December 2024 validation · Selected model for the original v1 snapshot")
+    scores = pd.DataFrame(result["scores"]).T.round(5).rename(columns=str.upper)
+    table(scores.rename_axis("Model").reset_index(), "Validation scores", x["model_family"])
+    st.caption("Rain probability uses Brier score for selection. Other outputs use MAE. Rain and UV use archive proxies. Rain probability errors use a 0–1 scale.")
+    with st.container(key="awcard_shap"):
+        heading("SHAP contributions · validation example", f"{x['model_family']} v1 · {local(x['target_time'])} PKT",
+                badge(f"Prediction {x['prediction']:.4g}"))
+        st.caption(f"Origin {local(x['origin'])} PKT · {x['target_source']} · Up to 12 strongest features by absolute component contribution. Positive values increase the explained output.")
+        for i, component in enumerate(x["output_components"]):
+            st.write(f"**{component}** · Base {x['base_values'][i]:.4g} → Explained value {x['explained_values'][i]:.4g}")
+            frame = pd.DataFrame([{"Feature": f["feature"], "SHAP": f["shap_values"][i]} for f in x["attributions"]])
+            plot(alt.Chart(frame).mark_bar(cornerRadius=3).encode(
+                y=alt.Y("Feature:N", sort="-x"), x="SHAP:Q",
+                color=alt.condition(alt.datum.SHAP >= 0, alt.value(BLUE), alt.value("#d66827")),
+                tooltip=["Feature", "SHAP"]), 310)
+
 st.caption("Weather · OpenWeather and NOAA  /  PM₂.₅ NowCast · [PAQI via Hawanama](https://hawanama.org) and OpenAQ  /  "
            "Hourly rainfall labels and UV estimates adapted from [Open-Meteo](https://open-meteo.com/) "
            "and Copernicus ERA5 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
