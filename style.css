@@ -10,17 +10,21 @@
     --mono: 'Red Hat Mono', monospace;
     --shadow: 0 1px 2px #1d25330d, 0 6px 20px #1d25330b;
     --glass: rgba(252, 252, 254, .78);
-    --glass-solid: #eef0f6;
+    --glass-solid: #eef3fa;
+    --glass-pane: linear-gradient(145deg, #ffffffe0, #ffffff73 72%, #e9f3ff8f);
+    --glass-inset: #ffffff61;
     --glass-rim: linear-gradient(135deg, #fffffff5, #ffffff25 45%, #ffffffa0);
     --glass-shadow: 0 8px 24px #26334f1a, 0 1px 3px #26334f14;
     background:
-        radial-gradient(850px 450px at 18% 0%, #e4effc, transparent 72%),
-        radial-gradient(760px 420px at 88% 4%, #eae8fa, transparent 70%),
-        #f4f5fa;
+        radial-gradient(ellipse at 8% 9%, #bcdcf8 0%, transparent 51%),
+        radial-gradient(ellipse at 86% 21%, #d2c8f1 0%, transparent 47%),
+        radial-gradient(ellipse at 82% 92%, #bce2e9 0%, transparent 54%),
+        linear-gradient(155deg, #e5effb, #e9eaf8 53%, #e1eff5);
+    background-attachment:fixed;
     color: var(--ink);
     font: 14px/1.5 var(--body);
 }
-.stMainBlockContainer { max-width:1160px; padding:0 32px 32px }
+.stMainBlockContainer { max-width:1840px; padding:0 clamp(22px, 2.6vw, 48px) 40px }
 .stApp:has([data-testid="stHeader"] button) .stMainBlockContainer { padding-top:60px }
 .stApp [data-testid="stToolbar"] { top:0 }
 .stApp [data-testid="stMarkdownContainer"] p, .stApp [data-baseweb="select"] * { font-family:var(--body) }
@@ -28,7 +32,7 @@
 .stApp [data-testid="stHeading"] :is(h1,h2,h3), .aw-title {
     font:600 20px/1.3 var(--display); letter-spacing:-.3px; padding:0; margin:0;
 }
-.stApp [data-testid="stHeading"] h1, .aw-title.large { font-size:30px; letter-spacing:-.6px }
+.stApp [data-testid="stHeading"] h1, .aw-title.large { font-size:clamp(30px, 2.4vw, 40px); letter-spacing:-.03em }
 .aw-head, .aw-brand, .aw-between, .aw-stamp, .aw-badge, .aw-value, .aw-summary {
     display:flex; align-items:center; gap:8px;
 }
@@ -39,7 +43,7 @@
 .aw-brand small { display:block; color:var(--muted); font:400 12px/1.4 var(--body) }
 .aw-logo { display:grid; place-items:center; width:36px; height:36px; background:#06c; border-radius:12px }
 .aw-stamp, .aw-badge { font:500 12px/16px var(--body); border-radius:99px; padding:5px 11px; width:fit-content }
-.aw-stamp { font-family:var(--mono); color:var(--muted); background:#f2f3fc; border:1px solid var(--edge) }
+.aw-stamp { font-family:var(--mono); color:var(--muted); background:#ffffff78; border:.5px solid #ffffffc0 }
 .aw-stamp::before { content:""; display:block; width:8px; height:8px; border-radius:100%; background:#1a7f37 }
 .aw-stamp.old::before { background:#b45309 }
 .stApp .stTabs [role="tablist"] {
@@ -71,15 +75,26 @@
 .stApp .stTabs [role="tab"]:focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
 .stApp [role="tabpanel"] { padding-top:28px }
 .stApp [role="tabpanel"] > div > [data-testid="stVerticalBlock"] { gap:22px }
-.stApp [data-baseweb="select"] > div { min-height:44px; background:#f2f4fa; border:.5px solid #52647b40; border-radius:14px }
+.stApp [data-baseweb="select"] > div { min-height:44px; background:var(--glass-inset); border:.5px solid #52647b40; border-radius:14px }
 .stApp [data-baseweb="select"]:focus-within > div { outline:2px solid #06c }
 .stApp [data-baseweb="select"] [role="combobox"] { font-size:16px }
 .stApp [data-testid="stSegmentedControl"] button { min-height:44px; min-width:44px; border-radius:24px; font-size:13px }
-.aw-panel, .aw-stat, .aw-window, .aw-scroll, .stApp [data-testid="stVerticalBlockBorderWrapper"] > div[style*="border: 1px"],
-.stApp [class*="st-key-awcard"] {
-    border-radius:22px; border:.5px solid var(--edge); background:#fff; box-shadow:var(--shadow);
+/* One frosted surface per panel keeps nested controls and tables legible. */
+.stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"]) {
+    border-radius:var(--pane-radius, 24px);
+    border:.5px solid #fff9;
+    background:var(--glass-pane);
+    box-shadow:inset 0 1px 0 #fffc, inset 0 -1px 0 #ffffff48, var(--shadow);
+    -webkit-backdrop-filter:saturate(135%) blur(18px);
+    backdrop-filter:saturate(135%) blur(18px);
 }
-.stApp [class*="st-key-awcard"], .aw-panel { padding:24px }
+.stApp [class*="st-key-awcard"] .aw-scroll,
+.stApp [class*="st-key-awcard"] [data-testid="stExpander"] details {
+    background:var(--glass-inset);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+}
+.stApp [class*="st-key-awcard"], .aw-panel { padding:clamp(20px, 2vw, 34px) }
 .aw-muted { font:400 14px/21px var(--body); color:var(--muted); margin-top:3px }
 .aw-badge { background:#e3edff; color:var(--blue); font-weight:500 }
 .aw-badge.warning, .aw-badge.not_configured { background:#fef3c7; color:#78350f }
@@ -87,28 +102,28 @@
 .aw-badge.normal, .aw-badge.success { background:#dcfce7; color:#14532d }
 .aw-badge.quiet { background:#eceff7; color:var(--muted) }
 .aw-hero {
-    display:grid; grid-template-columns:1fr 1fr; min-height:210px; overflow:hidden;
+    display:grid; grid-template-columns:2fr 3fr; min-height:clamp(245px, 21vw, 360px); overflow:hidden;
     margin-top:16px; padding:0;
 }
-.aw-hero-copy { display:grid; align-content:center; padding:32px; gap:10px }
+.aw-hero-copy { display:grid; align-content:center; padding:clamp(26px, 3vw, 56px); gap:12px }
 .aw-hero small { font:500 12px/16px var(--body); color:var(--muted) }
-.aw-hero .aw-value { font:600 56px/1.1 var(--display); letter-spacing:-1.2px; gap:16px }
+.aw-hero .aw-value { font:600 clamp(56px, 5vw, 88px)/1.05 var(--display); letter-spacing:-1.2px; gap:16px }
 .aw-hero .aw-value span { font:600 16px/22px var(--body); letter-spacing:0; color:var(--muted) }
 .aw-hero strong { color:var(--ink) }
-.aw-art { background-position:center; background-size:cover; min-height:180px }
-.aw-art::before { content:""; display:block; height:100%; background:linear-gradient(90deg,white,transparent 22%) }
+.aw-art { background-position:center 60%; background-size:cover; min-height:180px }
+.aw-art::before { content:""; display:block; height:100%; background:linear-gradient(90deg, #f2f6ff 0%, #eef5ff55 17%, transparent 40%) }
 .aw-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px }
 .aw-grid.stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
-.aw-stat { padding:16px; border-radius:16px; transition:box-shadow .15s,transform .15s }
-.aw-stat:hover { box-shadow:0 5px 14px #18305510; transform:translateY(-2px) }
+.aw-stat { padding:clamp(16px, 1.65vw, 28px); --pane-radius:20px; transition:box-shadow .15s,transform .15s }
+.aw-stat:hover { box-shadow:0 9px 24px #18305521; transform:translateY(-2px) }
 .aw-stat .aw-between { font:500 12px/16px var(--body); color:var(--muted); gap:2px }
 .aw-stat .aw-value { font:600 21px/1.25 var(--display); margin-top:9px; font-variant-numeric:tabular-nums }
 .aw-stat .aw-muted { font-size:13px; line-height:19px; margin-top:6px }
 .aw-stat .aw-badge, .aw-scroll .aw-badge { padding:2px 8px }
-.aw-stat.warning { border-color:#b4530966 }
-.aw-stat.severe, .aw-window.severe { border-color:#ba1a1a66 }
+.stApp .aw-stat.warning { border-color:#b4530966 }
+.stApp .aw-stat.severe, .stApp .aw-window.severe { border-color:#ba1a1a66 }
 .stats .aw-value { font-size:30px }
-.aw-window { overflow:hidden; border-radius:16px; margin:9px 0 }
+.aw-window { overflow:hidden; --pane-radius:18px; margin:9px 0 }
 .aw-window summary { cursor:pointer; list-style:none; padding:14px 17px; font-weight:600 }
 .aw-window summary::-webkit-details-marker { display:none }
 .aw-window summary:hover, .aw-scroll tbody tr:hover { background:#f2f3fc }
@@ -120,10 +135,10 @@
 .aw-window .aw-copy { border-top:1px solid var(--edge); padding:16px 20px }
 .aw-report .aw-title { display:flex; align-items:center; gap:10px }
 .aw-report h3 { font:600 16px/22px var(--body); padding:16px 0 8px; margin:0 }
-.aw-scroll { overflow:auto; max-height:390px; border-radius:16px }
+.aw-scroll { overflow:auto; max-height:390px; --pane-radius:18px }
 .stApp .aw-scroll table { margin:0; width:100%; border-collapse:separate; border-spacing:0; font:500 13px/18px var(--mono) }
 .stApp .aw-scroll :is(td,th) { border:0; border-bottom:1px solid #e6e8f1; padding:11px 16px; text-align:right; white-space:nowrap }
-.stApp .aw-scroll th { position:sticky; top:0; background:#f2f3fc; font:500 13px/18px var(--body); color:var(--muted) }
+.stApp .aw-scroll th { position:sticky; top:0; background:#eaf0fa; font:600 13px/18px var(--body); color:var(--muted) }
 .stApp .aw-scroll :is(td,th):first-child { text-align:left }
 .stApp .aw-scroll tr:last-child td { border-bottom:0 }
 .aw-scroll .aw-badge { display:inline-flex; vertical-align:middle; margin-left:6px }
@@ -149,11 +164,11 @@
     .aw-grid, .aw-grid.stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
     .aw-stat { padding:14px }
     .aw-stat:last-child { grid-column:1/-1 }
-    .aw-hero { grid-template-columns:1fr }
+    .aw-hero { grid-template-columns:1fr; min-height:0 }
     .aw-hero-copy { padding:22px 20px 0; gap:8px }
     .aw-hero .aw-value { font-size:44px }
     .aw-art { min-height:155px }
-    .aw-art::before { background:linear-gradient(white,transparent 30%) }
+    .aw-art::before { background:linear-gradient(#f2f6ff,transparent 34%) }
     .stApp [class*="st-key-awcard"], .aw-panel:not(.aw-hero) { padding:16px }
     .aw-title.large, .stApp [data-testid="stHeading"] h1 { font-size:25px }
     .aw-window time { order:3; width:100%; font-size:11px }
@@ -177,18 +192,19 @@
 .aw-stamp.old { background:#fff4df }
 
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-    .stApp .stTabs [role="tablist"] { background:var(--glass-solid) }
+    .stApp { --glass:var(--glass-solid); --glass-pane:#f4f7fc; --glass-inset:#edf2fa }
 }
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
-    .stApp .stTabs [role="tablist"] {
-        background:var(--glass-solid);
+    .stApp { --glass:var(--glass-solid); --glass-pane:#f4f7fc; --glass-inset:#edf2fa }
+    .stApp .stTabs [role="tablist"],
+    .stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"]) {
         -webkit-backdrop-filter:none;
         backdrop-filter:none;
     }
 }
 @media (prefers-contrast:more) {
     .stApp { --muted:#272b33; --edge:#737884; --blue:#003f82 }
-    .stApp .stTabs [role="tablist"] { border-color:var(--edge) }
+    .stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"], [role="tablist"]) { border-color:var(--edge) }
     .stApp .stTabs [role="tab"][aria-selected="true"] { box-shadow:inset 0 0 0 1px var(--blue) }
 }
 @media (prefers-reduced-motion:reduce) {

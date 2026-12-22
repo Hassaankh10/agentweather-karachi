@@ -187,7 +187,7 @@ with forecast:
             y=alt.Y("Forecast:Q", scale=alt.Scale(domain=[bottom, high+pad], nice=False), axis=alt.Axis(tickCount=5)),
             tooltip=["Time:N", alt.Tooltip("Forecast:Q", title=unit, format=".3f")])
         fill = alt.Gradient(gradient="linear", x1=0, x2=0, y1=0, y2=1,
-                            stops=[alt.GradientStop(color="#cce5ff", offset=0), alt.GradientStop(color="#fff", offset=1)])
+                            stops=[alt.GradientStop(color="#cce5ff", offset=0), alt.GradientStop(color="#ffffff00", offset=1)])
         area = chart.mark_area(color=fill).encode(y2=alt.Y2(datum=bottom))
         line = chart.mark_line(color=BLUE, strokeWidth=3, point=alt.OverlayMarkDef(fill="white", stroke=BLUE, strokeWidth=2, size=48))
         plot(area+line, 205)
