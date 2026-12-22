@@ -46,37 +46,51 @@ function displacement(doc, width, height, radius, rim) {
     return canvas.toDataURL();
 }
 
-function mountNavigation(doc, view, { pages, metrics }) {
+function mountNavigation(doc, view, { pages, metrics }, navigate) {
     const nav = doc.createElement('nav');
     nav.className = 'aw-mobile-nav';
     nav.setAttribute('aria-label', 'Dashboard');
-    const select = doc.createElement('select');
-    select.setAttribute('aria-label', 'Dashboard page');
-    const richOptions = view.CSS.supports('appearance', 'base-select') && view.CSS.supports('selector(::picker(select))');
-    const glyph = doc.createElement('span');
-    glyph.className = 'aw-mobile-glyph';
-    glyph.setAttribute('aria-hidden', 'true');
-    if (richOptions) {
-        select.classList.add('aw-rich-picker');
+    const toggle = doc.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'aw-mobile-toggle';
+    toggle.setAttribute('aria-controls', 'aw-mobile-pages');
+    toggle.setAttribute('aria-expanded', 'false');
+    const panel = doc.createElement('div');
+    panel.id = 'aw-mobile-pages';
+    panel.className = 'aw-mobile-pages';
+    panel.hidden = true;
+    nav.append(toggle, panel);
+
+    function show(open) {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+    }
+
+    const options = pages.map(({ name, icon }, index) => {
         const button = doc.createElement('button');
         button.type = 'button';
-        button.append(doc.createElement('selectedcontent'));
-        select.append(button);
-    } else {
-        nav.append(glyph);
-    }
-    pages.forEach(({ name, icon }, index) => {
-        const option = new view.Option(name, index);
-        if (richOptions) {
-            const symbol = doc.createElement('span');
-            symbol.className = 'aw-option-glyph';
-            symbol.setAttribute('aria-hidden', 'true');
-            symbol.dataset.awGlyph = icon;
-            option.prepend(symbol);
-        }
-        select.append(option);
+        button.textContent = name;
+        button.dataset.awGlyph = icon;
+        button.addEventListener('click', () => {
+            show(false);
+            toggle.focus({ preventScroll: true });
+            if (index !== previousPage) navigate(index);
+        });
+        panel.append(button);
+        return button;
     });
-    nav.append(select);
+    toggle.addEventListener('click', () => show(panel.hidden));
+    nav.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || panel.hidden) return;
+        event.preventDefault();
+        show(false);
+        toggle.focus({ preventScroll: true });
+    });
+    const dismiss = event => {
+        if (!panel.hidden && !nav.contains(event.target)) show(false);
+    };
+    doc.addEventListener('pointerdown', dismiss);
+    doc.addEventListener('focusin', dismiss);
 
     const drift = { All: 'tune', Data: 'database', Model: 'monitoring' };
     function markGlyph(element, value) {
@@ -110,17 +124,20 @@ function mountNavigation(doc, view, { pages, metrics }) {
         items.forEach((tab, index) => tab.setAttribute('aria-label', pages[index].name));
         const active = items.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
         if (active < 0) return;
-        if (select.value !== String(active)) select.value = String(active);
-        if (!richOptions) markGlyph(glyph, pages[active].icon);
+        if (active === previousPage) return;
+        toggle.textContent = pages[active].name;
+        toggle.dataset.awGlyph = pages[active].icon;
+        toggle.setAttribute('aria-label', `Dashboard page: ${pages[active].name}`);
+        options.forEach((button, index) => {
+            if (index === active) button.setAttribute('aria-current', 'page');
+            else button.removeAttribute('aria-current');
+        });
         if (previousPage >= 0 && active !== previousPage) {
             doc.querySelector('[data-testid="stMain"]')?.scrollTo({ top: 0, behavior: 'instant' });
         }
         previousPage = active;
     }
 
-    select.addEventListener('change', () => {
-        tabs()?.children[Number(select.value)]?.click();
-    });
     const observer = new view.MutationObserver(sync);
     observer.observe(doc.body, {
         childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'value'],
@@ -130,14 +147,16 @@ function mountNavigation(doc, view, { pages, metrics }) {
     return () => {
         observer.disconnect();
         doc.removeEventListener('input', syncControlGlyphs);
+        doc.removeEventListener('pointerdown', dismiss);
+        doc.removeEventListener('focusin', dismiss);
         nav.remove();
     };
 }
 
-export default function ({ parentElement, data }) {
+export default function ({ parentElement, data, setTriggerValue }) {
     const doc = parentElement.ownerDocument;
     const view = doc.defaultView;
-    const removeNavigation = mountNavigation(doc, view, data);
+    const removeNavigation = mountNavigation(doc, view, data, index => setTriggerValue('navigate', index));
     const chromium = view.navigator.userAgentData?.brands.some(({ brand }) => /Chromium/.test(brand));
     if (!chromium || !view.CSS.supports('backdrop-filter', 'url(#filter)')) return removeNavigation;
 

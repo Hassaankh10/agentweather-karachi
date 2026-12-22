@@ -185,7 +185,18 @@ sunrise, sunset = (solar[event] + timedelta(seconds=30) for event in ("sunrise",
 freshness(phase, previewing)
 PAGES = (("partly_cloudy_day", "Forecast"), ("smart_toy", "Agent activity"),
          ("database", "Data explorer"), ("monitoring", "Model insights"))
-forecast, activity, explorer, models = st.tabs([f":material/{icon}: {name}" for icon, name in PAGES])
+tab_labels = [f":material/{icon}: {name}" for icon, name in PAGES]
+navigation = st.components.v2.component(
+    "agentweather_refraction", html='<span hidden></span>', js=(ROOT / "refraction.js").read_text(),
+)(
+    key="aw_refraction",
+    data={"pages": [{"icon": icon, "name": name} for icon, name in PAGES], "metrics": METRIC_GLYPHS},
+    on_navigate_change=lambda: None,
+)
+if isinstance(navigation.navigate, int) and 0 <= navigation.navigate < len(tab_labels):
+    st.session_state.aw_page = tab_labels[navigation.navigate]
+forecast, activity, explorer, models = st.tabs(tab_labels, key="aw_page", on_change="rerun")
+
 
 with forecast:
     first = hours.loc[target]
@@ -376,11 +387,3 @@ with models:
 st.caption("Weather · OpenWeather and NOAA  /  PM₂.₅ NowCast · [PAQI via Hawanama](https://hawanama.org) and OpenAQ  /  "
            "Hourly rainfall labels and UV estimates adapted from [Open-Meteo](https://open-meteo.com/) "
            "and Copernicus ERA5 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
-
-
-# The component enhances the same tabs with a mobile selector and glass refraction.
-st.components.v2.component("agentweather_refraction", html='<span hidden></span>',
-                           js=(ROOT / "refraction.js").read_text())(
-    key="aw_refraction",
-    data={"pages": [{"icon": icon, "name": name} for icon, name in PAGES], "metrics": METRIC_GLYPHS},
-)
