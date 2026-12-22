@@ -87,7 +87,7 @@ def card(name, value, note="", tag="", tone=""):
             f'<div class="aw-value">{value}{tag}</div><div class="aw-muted">{escape(note)}</div></article>')
 
 
-def table(frame, label, selected=None):
+def table(frame, label, selected=None, mobile_hint=""):
     """Scrollable tables with text labels for every color-coded state."""
     def cell(key, value):
         if pd.isna(value):
@@ -108,7 +108,8 @@ def table(frame, label, selected=None):
         if chosen:
             cells[0] += badge("Selected", "normal")
         body.append('<tr class="' + ("chosen" if chosen else "") + '"><td>' + "</td><td>".join(cells) + "</td></tr>")
-    st.html(f'<div class="aw-scroll" tabindex="0" role="region" aria-label="{escape(label)}">'
+    hint = f'<p class="aw-table-hint">{escape(mobile_hint)}</p>' if mobile_hint else ""
+    st.html(f'{hint}<div class="aw-scroll" tabindex="0" role="region" aria-label="{escape(label)}">'
             f'<table><thead><tr>{headers}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
 
 
@@ -243,9 +244,14 @@ with forecast:
     report = data["report"]
     if report:
         source = "Groq lead" if report["source"] == "groq" else "Deterministic fallback"
+        report_issue = datetime.fromisoformat(report["issued_at"])
+        earlier = report_issue < issue
+        title = "Report from an earlier forecast" if earlier else "Latest report"
+        coverage = f"{local(report['first_target_at'])} – {local(report['last_target_at'])} PKT"
         st.html(f"""<article class="aw-panel aw-report"><div class="aw-between">
-            <h2 class="aw-title">{symbol("Latest report")}Latest report</h2>
-            <span class="aw-muted">{source} · {local(report['issued_at'])} PKT</span></div>
+            <h2 class="aw-title">{symbol("Latest report")}{title}</h2>
+            <span class="aw-muted">{source} · Issued {local(report['issued_at'])} PKT</span></div>
+            <div class="aw-muted">Forecast hours covered · {coverage}</div>
             <h3>{escape(report['headline'])}</h3><div class="aw-copy">{escape(report['body'])}</div></article>""")
     else:
         st.info("No report available.")
@@ -254,8 +260,13 @@ with forecast:
 with activity:
     alerts, events = data["alerts"], data["events"]
     failures = data.get("failures")
-    status = badge("Failure history unavailable") if failures is None else badge(
-        f"{len(failures)} failures · Last 48 hours", "severe" if failures else "normal")
+    calls = pd.DataFrame(data["activity"])
+    recorded = pd.DatetimeIndex(pd.to_datetime(calls.time, utc=True)).unique()
+    missing = pd.date_range(recorded.min(), issue, freq="h").difference(recorded)
+    failure_status = badge("Failure history unavailable") if failures is None else badge(
+        f"{len(failures)} recorded failures · Last 48 hours", "severe" if failures else "normal")
+    coverage_status = badge(f"Missing issue hours · {len(missing)}", "warning") if len(missing) else ""
+    status = f'<div class="aw-status">{failure_status}{coverage_status}</div>'
     count = len(hours) * len(LABELS)
     heading("Agent activity", f"Forecast completed · {count} predictions · {len(alerts)} alerts · {len(events)} drift events",
             status, large=True)
@@ -278,9 +289,6 @@ with activity:
     if windows:
         st.html("".join(windows))
     heading("Report calls and failures", "Skipped means no new report was due. Failed or unconfigured calls use the deterministic fallback.")
-    calls = pd.DataFrame(data["activity"])
-    recorded = pd.DatetimeIndex(pd.to_datetime(calls.time, utc=True)).unique()
-    missing = pd.date_range(recorded.min(), issue, freq="h").difference(recorded)
     if len(missing):
         st.caption(f"{len(missing)} hours missing from the displayed history. Latest missing issue · "
                    f"{local(missing.max().isoformat())} PKT. "
@@ -313,7 +321,8 @@ with explorer:
     field = b.selectbox("Historical target", LABELS.keys(), format_func=LABELS.get)
     entry = history[field]
     if field in ("rain_mm", "rain_occurrence", "uv_index"):
-        st.info("Archive proxy target. Scores measure agreement with modeled estimates. Only 13 wet validation hours were available.")
+        rain_note = " Only 13 wet validation hours were available." if field != "uv_index" else ""
+        st.info("Archive proxy target. Scores measure agreement with modeled estimates." + rain_note)
     monthly = pd.DataFrame.from_dict(entry["monthly"], orient="index", columns=["Target hours", "Monthly mean"])
     monthly = monthly.reindex(pd.period_range("2023-01", "2024-12", freq="M").astype(str))
     monthly["Target hours"] = monthly["Target hours"].fillna(0).astype(int)
@@ -322,12 +331,17 @@ with explorer:
     if field == "wind_deg":
         monthly = monthly.drop(columns="Monthly mean")
     monthly = monthly.rename_axis("Month").reset_index().round(3)
+    mean_label = f"Mean {LABELS[field]}"
+    tooltips = ["Month:O", "Target hours:Q"]
+    if "Monthly mean" in monthly:
+        tooltips.append(alt.Tooltip("Monthly mean:Q", title=mean_label))
     with st.container(key="awcard_history"):
         heading("Monthly target coverage", "Target source · " + entry["shap"]["target_source"], badge("Jan 2023 – Dec 2024"))
+        axis = alt.Axis(values=list(monthly.Month[::4]), labelAngle=0, labelOverlap="greedy",
+                        labelExpr="timeFormat(timeParse(datum.label, '%Y-%m'), '%b %y')")
         plot(alt.Chart(monthly).mark_bar(color=BLUE, cornerRadiusTopLeft=5, cornerRadiusTopRight=5).encode(
-            x=alt.X("Month:O", axis=alt.Axis(values=list(monthly.Month[::3]), labelAngle=0, labelOverlap=True)),
-            y="Target hours:Q", tooltip=list(monthly.columns)))
-    table(monthly, "Historical target coverage")
+            x=alt.X("Month:O", axis=axis), y="Target hours:Q", tooltip=tooltips))
+    table(monthly.rename(columns={"Monthly mean": mean_label}), "Historical target coverage")
     st.caption("Months use Karachi target time. Empty hours have no usable label. Direction is circular, so its arithmetic mean is omitted.")
 
 with models:
@@ -340,7 +354,8 @@ with models:
         heading("Model insights", f"Forecast model · {family} v{version} · {result['pairs']:,} validation pairs", large=True)
     heading("Model comparison", "September–December 2024 validation · Selected model for the original v1 snapshot")
     scores = pd.DataFrame(result["scores"]).T.round(5).rename(columns=str.upper)
-    table(scores.rename_axis("Model").reset_index(), "Validation scores", x["model_family"])
+    table(scores.rename_axis("Model").reset_index(), "Validation scores", x["model_family"],
+          mobile_hint="Swipe or scroll sideways to see every score.")
     st.caption("Rain probability uses Brier score for selection. Other outputs use MAE. Rain and UV use archive proxies. Rain probability errors use a 0–1 scale.")
     with st.container(key="awcard_shap"):
         heading("SHAP contributions · validation example", f"{x['model_family']} v1 · {local(x['target_time'])} PKT",

@@ -59,12 +59,20 @@ function mountMobileNavigation(doc, view, names) {
         return doc.querySelector('.stTabs [role="tablist"]');
     }
 
+    let previousPage = -1;
     function sync() {
         const list = tabs();
         if (!list || list.children.length !== names.length) return;
         if (list.nextElementSibling !== nav) list.after(nav);
-        const active = Array.from(list.children).findIndex(tab => tab.getAttribute('aria-selected') === 'true');
-        if (active >= 0) select.value = String(active);
+        const items = Array.from(list.children);
+        items.forEach((tab, index) => tab.setAttribute('aria-label', names[index]));
+        const active = items.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+        if (active < 0) return;
+        select.value = String(active);
+        if (previousPage >= 0 && active !== previousPage) {
+            doc.querySelector('[data-testid="stMain"]')?.scrollTo({ top: 0, behavior: 'instant' });
+        }
+        previousPage = active;
     }
 
     select.addEventListener('change', () => {
