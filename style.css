@@ -141,3 +141,9 @@
     .aw-hero, .aw-grid { animation:aw-in .32s ease-out }
     @keyframes aw-in { from { opacity:0; transform:translateY(8px) } }
 }
+
+/* Leave room for Community Cloud's Fork and source controls. */
+@media(max-width:1319px) {
+    .stApp:has([data-testid="stHeader"] button) .stMainBlockContainer { padding-top:48px }
+    .stApp [data-testid="stHeader"]:has(button) { height:48px; background:#f9f9ff }
+}
