@@ -157,6 +157,15 @@ with activity:
     calls["time"] = calls.time.map(local)
     st.dataframe(calls.rename(columns={"time":"Issue (PKT)", "groq":"Groq status"}), hide_index=True)
     st.caption("Skipped means no new report was due. Unconfigured or failed calls use the deterministic fallback.")
+    st.subheader("Agent failures · last 48 hours")
+    if "failures" not in data:
+        st.caption("Failure history unavailable for this issue.")
+    elif data["failures"]:
+        errors = pd.DataFrame(data["failures"])
+        errors["time"] = errors.time.map(local)
+        st.dataframe(errors.rename(columns={"time": "Issue (PKT)", "stage": "Stage"}), hide_index=True)
+    else:
+        st.caption("No failures recorded through this issue.")
     st.subheader("Drift monitoring")
     for event in data["events"]:
         st.warning(f"{event['metric']} · {event['type']} drift · {event['action']} · {local(event['time'])} PKT")
@@ -202,4 +211,6 @@ with models:
             y=alt.Y("Feature:N", sort="-x", title=None), x="SHAP:Q",
             color=alt.condition(alt.datum.SHAP >= 0, alt.value(BLUE), alt.value("#d66827")),
             tooltip=["Feature", "SHAP"]), width="stretch")
-st.caption("Weather · OpenWeather and NOAA  /  Air quality · PAQI via Hawanama and OpenAQ  /  Estimates · Open-Meteo and ERA5")
+st.caption("Weather · OpenWeather and NOAA  /  PM₂.₅ NowCast · [PAQI via Hawanama](https://hawanama.org) and OpenAQ  /  "
+           "Hourly rainfall labels and UV estimates adapted from [Open-Meteo](https://open-meteo.com/) "
+           "and Copernicus ERA5 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
