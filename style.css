@@ -45,7 +45,12 @@
 .stApp .stTabs [role="tab"] p { font:500 14px/20px var(--body) }
 .stApp .stTabs [role="tab"]:hover { background:#ffffff90; color:var(--blue) }
 .stApp .stTabs [role="tab"][aria-selected="true"] { color:var(--blue); background:white; box-shadow:0 1px 4px #191c221c }
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display:none }
+/* The selected pill supplies the active state in both Streamlit tab implementations. */
+.stApp .stTabs [role="tablist"]::after { content:none }
+.stApp .stTabs .react-aria-SelectionIndicator,
+.stApp .stTabs [data-baseweb="tab-highlight"],
+.stApp .stTabs [data-baseweb="tab-border"] { display:none }
+.stApp .stTabs [role="tab"]:focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
 .stApp [role="tabpanel"] { padding-top:28px }
 .stApp [role="tabpanel"] > div > [data-testid="stVerticalBlock"] { gap:22px }
 .stApp [data-baseweb="select"] > div { background:#fff; border:1px solid var(--edge); border-radius:10px }
