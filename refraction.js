@@ -53,7 +53,10 @@ function mountMobileNavigation(doc, view, names) {
     const select = doc.createElement('select');
     select.setAttribute('aria-label', 'Dashboard page');
     names.forEach((name, index) => select.add(new view.Option(name, index)));
-    nav.append(select);
+    const glyph = doc.createElement('span');
+    glyph.className = 'aw-mobile-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    nav.append(glyph, select);
 
     function tabs() {
         return doc.querySelector('.stTabs [role="tablist"]');
@@ -69,6 +72,10 @@ function mountMobileNavigation(doc, view, names) {
         const active = items.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
         if (active < 0) return;
         select.value = String(active);
+        const icon = items[active].querySelector('[role="img"]');
+        if (icon && glyph.textContent !== icon.textContent) {
+            glyph.replaceChildren(icon.cloneNode(true));
+        }
         if (previousPage >= 0 && active !== previousPage) {
             doc.querySelector('[data-testid="stMain"]')?.scrollTo({ top: 0, behavior: 'instant' });
         }

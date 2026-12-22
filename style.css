@@ -228,10 +228,14 @@
         width:8px; height:8px; border:solid #004e9f; border-width:0 2px 2px 0; transform:rotate(45deg);
     }
     .aw-mobile-nav select {
-        appearance:none; width:100%; min-height:48px; padding:0 48px 0 23px;
+        appearance:none; width:100%; min-height:48px; padding:0 48px 0 48px;
         background:transparent; color:#004e9f; border:.5px solid #ffffffa0; border-radius:inherit;
         box-shadow:inset 0 1px 1px #fffd;
         font:600 16px/22px var(--body); cursor:pointer;
+    }
+    .aw-mobile-glyph {
+        position:absolute; left:19px; top:50%; transform:translateY(-50%);
+        color:#004e9f; font-size:19px; line-height:1; pointer-events:none;
     }
     .aw-mobile-nav option { color:#191c22; background:#f2f5fb }
     .aw-mobile-nav select:focus-visible { outline:2px solid #0066cc; outline-offset:2px }
