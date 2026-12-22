@@ -285,11 +285,36 @@
                radial-gradient(ellipse at 83% 12%, #bdace4, transparent 62%),
                linear-gradient(155deg, #f6d8dd, #d1cee9 62%, #badbe7);
 }
+/* Keep data panels light against the dark night sky. */
 .stApp:has(.aw-head[data-phase="night"]) {
-    background:radial-gradient(ellipse at 15% 5%, #9fbce1, transparent 58%),
-               radial-gradient(ellipse at 90% 13%, #a89ed9, transparent 63%),
-               linear-gradient(150deg, #bdcce7, #c5c5e7 55%, #a8cbdc);
+    --ink:#f0f5ff;
+    --muted:#c6d4ef;
+    --glass-pane:linear-gradient(145deg, #f5f8ffe8, #dbe7f6dc);
+    background:radial-gradient(ellipse at 14% 10%, #263c66, transparent 58%),
+               radial-gradient(ellipse at 85% 14%, #30254d, transparent 63%),
+               linear-gradient(150deg, #101a32, #101427 57%, #132a3b);
 }
+.stApp:has(.aw-head[data-phase="night"]) :is(
+    .aw-panel, .aw-stat, .aw-scroll, .aw-window, .aw-stamp,
+    [class*="st-key-awcard"], [data-testid="stExpander"], [role="tablist"],
+    [data-testid="stSelectbox"] [role="group"]
+) {
+    --ink:#191c22;
+    --muted:#414753;
+    color:var(--ink);
+}
+.stApp:has(.aw-head[data-phase="night"]) .aw-badge.quiet { color:#414753 }
+.stApp:has(.aw-head[data-phase="night"]) .aw-head { border-bottom-color:#91add747 }
+.stApp:has(.aw-head[data-phase="night"]) .aw-stamp { background:#edf3ff; color:#414753 }
+.stApp:has(.aw-head[data-phase="night"]) .aw-stamp.old { background:#fff4df }
+.stApp:has(.aw-head[data-phase="night"]) [data-testid="stHeader"] { background:#141e37; color:#f0f5ff }
+.stApp:has(.aw-head[data-phase="night"]) [data-testid="stHeader"] button { color:#f0f5ff }
+.stApp:has(.aw-head[data-phase="night"]) [data-testid="stExpander"] details { background:#f0f4fc }
+.stApp:has(.aw-head[data-phase="night"]) [data-testid="stWidgetLabel"] p { color:var(--ink) }
+.stApp:has(.aw-head[data-phase="night"]) [data-testid="stSelectbox"] [role="group"] {
+    background:var(--control-solid);
+}
+.stApp:has(.aw-head[data-phase="night"]) [data-testid="stCaptionContainer"] a { color:inherit }
 .stApp:has(.aw-head[data-phase]) { background-attachment:fixed }
 .aw-hero[data-scene="night"] .aw-art { background-position:center 54% }
 

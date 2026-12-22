@@ -1,18 +1,21 @@
 """Public Karachi forecast viewer. Runs without provider credentials."""
 import base64
 import json
-from html import escape
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
-from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import altair as alt
 import pandas as pd
 import streamlit as st
+from astral import Observer
+from astral.sun import sun
 
 ROOT = Path(__file__).parent
 PKT = ZoneInfo("Asia/Karachi")
+KARACHI = Observer(latitude=24.8607, longitude=67.0011)
 LABELS = {"temperature_c": "Temperature (°C)", "humidity_pct": "Humidity (%)",
           "rain_occurrence": "Rain chance (%)", "rain_mm": "Rainfall (mm/h)",
           "wind_mps": "Wind speed (m/s)", "wind_deg": "Direction (°)",
@@ -123,12 +126,19 @@ logo = icon('''<svg width="25" height="25" viewBox="0 0 24 24">
 <path fill="#dfe8ff" stroke="#0066cc" d="M8 21a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1-1 8Z"/></svg>''')
 
 
-def phase_at(hour):
-    if 5 <= hour < 8:
+@lru_cache(maxsize=4)
+def solar_times(day):
+    return sun(KARACHI, date=day, tzinfo=PKT)
+
+
+def phase_at(when):
+    local_time = when.astimezone(PKT)
+    solar = solar_times(local_time.date())
+    if solar["dawn"] <= local_time < solar["sunrise"]:
         return "dawn"
-    if 8 <= hour < 17:
+    if solar["sunrise"] <= local_time < solar["sunset"]:
         return "day"
-    if 17 <= hour < 20:
+    if solar["sunset"] <= local_time < solar["dusk"]:
         return "dusk"
     return "night"
 
@@ -150,7 +160,7 @@ def freshness(phase, previewing):
         st.rerun()
     stale = not 0 <= (datetime.now(timezone.utc) - issue).total_seconds() < 7200
     stamp = issue.astimezone(PKT)
-    if not previewing and phase_at(datetime.now(PKT).hour) != phase:
+    if not previewing and phase_at(datetime.now(PKT)) != phase:
         st.rerun()
     st.html(f'<div class="aw-head" data-phase="{phase}"><div class="aw-brand"><div class="aw-logo">{logo}</div>'
             f'<div>AgentWeather<small>Karachi, Pakistan</small></div></div>'
@@ -163,7 +173,10 @@ def freshness(phase, previewing):
 
 previewing = st.session_state.get("preview_enabled", False)
 target = hours.index[st.session_state.get("preview_hour", 0) if previewing else 0]
-phase = phase_at((target if previewing else datetime.now(PKT)).hour)
+scene_time = target if previewing else datetime.now(PKT)
+phase = phase_at(scene_time)
+solar = solar_times(scene_time.date())
+sunrise, sunset = (solar[event] + timedelta(seconds=30) for event in ("sunrise", "sunset"))
 freshness(phase, previewing)
 forecast, activity, explorer, models = st.tabs([":material/partly_cloudy_day: Forecast",
     ":material/smart_toy: Agent activity", ":material/database: Data explorer", ":material/monitoring: Model insights"])
@@ -183,6 +196,7 @@ with forecast:
         <div class="aw-muted">24-hour autonomous forecast · {forecast_label} for {target:%H:%M} PKT</div></div>{air_tag}</div>
         <article class="aw-panel aw-hero" data-scene="{phase}"><div class="aw-hero-copy"><small>{forecast_label} for {target:%d %b · %H:%M} PKT</small>
         <div class="aw-value">{first.temperature_c:.1f}°C<span>{rain}</span></div>
+        <div class="aw-muted">Sunrise {sunrise:%H:%M} · Sunset {sunset:%H:%M} PKT</div>
         <div class="aw-muted">24h high <strong>{temp.max():.1f}°</strong>　·　Low <strong>{temp.min():.1f}°</strong></div></div>
         <div class="aw-art" style="background-image:url(data:image/jpeg;base64,{sky})"></div></article>""")
     with st.expander("Preview all 24 hours", icon=":material/schedule:"):

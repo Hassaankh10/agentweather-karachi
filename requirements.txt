@@ -1,3 +1,4 @@
 streamlit>=1.55,<2
 altair>=6,<7
 pandas>=2,<3
+astral==3.2
