@@ -46,17 +46,55 @@ function displacement(doc, width, height, radius, rim) {
     return canvas.toDataURL();
 }
 
-function mountMobileNavigation(doc, view, names) {
+function mountNavigation(doc, view, { pages, metrics }) {
     const nav = doc.createElement('nav');
     nav.className = 'aw-mobile-nav';
     nav.setAttribute('aria-label', 'Dashboard');
     const select = doc.createElement('select');
     select.setAttribute('aria-label', 'Dashboard page');
-    names.forEach((name, index) => select.add(new view.Option(name, index)));
+    const richOptions = view.CSS.supports('appearance', 'base-select') && view.CSS.supports('selector(::picker(select))');
     const glyph = doc.createElement('span');
     glyph.className = 'aw-mobile-glyph';
     glyph.setAttribute('aria-hidden', 'true');
-    nav.append(glyph, select);
+    if (richOptions) {
+        select.classList.add('aw-rich-picker');
+        const button = doc.createElement('button');
+        button.type = 'button';
+        button.append(doc.createElement('selectedcontent'));
+        select.append(button);
+    } else {
+        nav.append(glyph);
+    }
+    pages.forEach(({ name, icon }, index) => {
+        const option = new view.Option(name, index);
+        if (richOptions) {
+            const symbol = doc.createElement('span');
+            symbol.className = 'aw-option-glyph';
+            symbol.setAttribute('aria-hidden', 'true');
+            symbol.dataset.awGlyph = icon;
+            option.prepend(symbol);
+        }
+        select.append(option);
+    });
+    nav.append(select);
+
+    const drift = { All: 'tune', Data: 'database', Model: 'monitoring' };
+    function markGlyph(element, value) {
+        if (value) element.dataset.awGlyph = value;
+        else delete element.dataset.awGlyph;
+    }
+
+    function syncControlGlyphs() {
+        for (const input of doc.querySelectorAll('[data-testid="stSelectbox"] [role="combobox"]')) {
+            markGlyph(input.parentElement, metrics[input.value]);
+        }
+        for (const option of doc.querySelectorAll('[data-testid="stSelectboxVirtualDropdown"] [role="option"]')) {
+            markGlyph(option, metrics[option.textContent.trim()]);
+        }
+        for (const button of doc.querySelectorAll('[data-testid="stButtonGroup"] [role="radio"]')) {
+            markGlyph(button, drift[button.textContent.trim()]);
+        }
+    }
 
     function tabs() {
         return doc.querySelector('.stTabs [role="tablist"]');
@@ -64,18 +102,16 @@ function mountMobileNavigation(doc, view, names) {
 
     let previousPage = -1;
     function sync() {
+        syncControlGlyphs();
         const list = tabs();
-        if (!list || list.children.length !== names.length) return;
+        if (!list || list.children.length !== pages.length) return;
         if (list.nextElementSibling !== nav) list.after(nav);
         const items = Array.from(list.children);
-        items.forEach((tab, index) => tab.setAttribute('aria-label', names[index]));
+        items.forEach((tab, index) => tab.setAttribute('aria-label', pages[index].name));
         const active = items.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
         if (active < 0) return;
-        select.value = String(active);
-        const icon = items[active].querySelector('[role="img"]');
-        if (icon && glyph.textContent !== icon.textContent) {
-            glyph.replaceChildren(icon.cloneNode(true));
-        }
+        if (select.value !== String(active)) select.value = String(active);
+        if (!richOptions) markGlyph(glyph, pages[active].icon);
         if (previousPage >= 0 && active !== previousPage) {
             doc.querySelector('[data-testid="stMain"]')?.scrollTo({ top: 0, behavior: 'instant' });
         }
@@ -86,12 +122,14 @@ function mountMobileNavigation(doc, view, names) {
         tabs()?.children[Number(select.value)]?.click();
     });
     const observer = new view.MutationObserver(sync);
-    observer.observe(doc.querySelector('.stMain') || doc.body, {
-        childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'],
+    observer.observe(doc.body, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'value'],
     });
+    doc.addEventListener('input', syncControlGlyphs);
     sync();
     return () => {
         observer.disconnect();
+        doc.removeEventListener('input', syncControlGlyphs);
         nav.remove();
     };
 }
@@ -99,7 +137,7 @@ function mountMobileNavigation(doc, view, names) {
 export default function ({ parentElement, data }) {
     const doc = parentElement.ownerDocument;
     const view = doc.defaultView;
-    const removeNavigation = mountMobileNavigation(doc, view, data);
+    const removeNavigation = mountNavigation(doc, view, data);
     const chromium = view.navigator.userAgentData?.brands.some(({ brand }) => /Chromium/.test(brand));
     if (!chromium || !view.CSS.supports('backdrop-filter', 'url(#filter)')) return removeNavigation;
 

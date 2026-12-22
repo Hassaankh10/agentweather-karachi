@@ -20,6 +20,10 @@ LABELS = {"temperature_c": "Temperature (°C)", "humidity_pct": "Humidity (%)",
           "rain_occurrence": "Rain chance (%)", "rain_mm": "Rainfall (mm/h)",
           "wind_mps": "Wind speed (m/s)", "wind_deg": "Direction (°)",
           "aqi": "PM₂.₅ AQI", "uv_index": "UV index"}
+METRIC_GLYPHS = dict(zip(LABELS.values(), (
+    "device_thermostat", "humidity_percentage", "rainy", "water_drop",
+    "air", "explore", "eco", "light_mode",
+)))
 BLUE = "#0066CC"
 st.set_page_config(page_title="Karachi · AgentWeather", page_icon="🌤️", layout="wide")
 
@@ -302,7 +306,7 @@ with activity:
         errors = pd.DataFrame(failures)
         errors["time"] = errors.time.map(local)
         table(errors.rename(columns={"time": "Issue (PKT)", "stage": "Stage"}), "Agent failures")
-    a, b = st.columns([3, 1], vertical_alignment="center")
+    a, b = st.columns([2, 1], vertical_alignment="center")
     with a:
         heading("Drift monitoring", "Checks need at least 24 samples. A missing score means insufficient comparable data.")
     scope = b.segmented_control("Drift type", ["All", "Data", "Model"], default="All", label_visibility="collapsed")
@@ -376,4 +380,7 @@ st.caption("Weather · OpenWeather and NOAA  /  PM₂.₅ NowCast · [PAQI via H
 
 # The component enhances the same tabs with a mobile selector and glass refraction.
 st.components.v2.component("agentweather_refraction", html='<span hidden></span>',
-                           js=(ROOT / "refraction.js").read_text())(key="aw_refraction", data=[name for _, name in PAGES])
+                           js=(ROOT / "refraction.js").read_text())(
+    key="aw_refraction",
+    data={"pages": [{"icon": icon, "name": name} for icon, name in PAGES], "metrics": METRIC_GLYPHS},
+)
