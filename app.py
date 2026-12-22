@@ -178,8 +178,9 @@ phase = phase_at(scene_time)
 solar = solar_times(scene_time.date())
 sunrise, sunset = (solar[event] + timedelta(seconds=30) for event in ("sunrise", "sunset"))
 freshness(phase, previewing)
-forecast, activity, explorer, models = st.tabs([":material/partly_cloudy_day: Forecast",
-    ":material/smart_toy: Agent activity", ":material/database: Data explorer", ":material/monitoring: Model insights"])
+PAGES = (("partly_cloudy_day", "Forecast"), ("smart_toy", "Agent activity"),
+         ("database", "Data explorer"), ("monitoring", "Model insights"))
+forecast, activity, explorer, models = st.tabs([f":material/{icon}: {name}" for icon, name in PAGES])
 
 with forecast:
     first = hours.loc[target]
@@ -358,6 +359,6 @@ st.caption("Weather · OpenWeather and NOAA  /  PM₂.₅ NowCast · [PAQI via H
            "and Copernicus ERA5 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
 
 
-# The mounted component registers a browser-side SVG displacement filter.
+# The component enhances the same tabs with a mobile selector and glass refraction.
 st.components.v2.component("agentweather_refraction", html='<span hidden></span>',
-                           js=(ROOT / "refraction.js").read_text())(key="aw_refraction")
+                           js=(ROOT / "refraction.js").read_text())(key="aw_refraction", data=[name for _, name in PAGES])

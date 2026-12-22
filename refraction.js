@@ -1,5 +1,6 @@
 const controls = [
     '.stTabs [role="tablist"]',
+    '.aw-mobile-nav',
     '[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"])',
     '[data-testid="stSelectboxVirtualDropdown"]',
     '[data-testid="stButtonGroup"] [role="radiogroup"]',
@@ -45,11 +46,47 @@ function displacement(doc, width, height, radius, rim) {
     return canvas.toDataURL();
 }
 
-export default function ({ parentElement }) {
+function mountMobileNavigation(doc, view, names) {
+    const nav = doc.createElement('nav');
+    nav.className = 'aw-mobile-nav';
+    nav.setAttribute('aria-label', 'Dashboard');
+    const select = doc.createElement('select');
+    select.setAttribute('aria-label', 'Dashboard page');
+    names.forEach((name, index) => select.add(new view.Option(name, index)));
+    nav.append(select);
+
+    function tabs() {
+        return doc.querySelector('.stTabs [role="tablist"]');
+    }
+
+    function sync() {
+        const list = tabs();
+        if (!list || list.children.length !== names.length) return;
+        if (list.nextElementSibling !== nav) list.after(nav);
+        const active = Array.from(list.children).findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+        if (active >= 0) select.value = String(active);
+    }
+
+    select.addEventListener('change', () => {
+        tabs()?.children[Number(select.value)]?.click();
+    });
+    const observer = new view.MutationObserver(sync);
+    observer.observe(doc.querySelector('.stMain') || doc.body, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'],
+    });
+    sync();
+    return () => {
+        observer.disconnect();
+        nav.remove();
+    };
+}
+
+export default function ({ parentElement, data }) {
     const doc = parentElement.ownerDocument;
     const view = doc.defaultView;
+    const removeNavigation = mountMobileNavigation(doc, view, data);
     const chromium = view.navigator.userAgentData?.brands.some(({ brand }) => /Chromium/.test(brand));
-    if (!chromium || !view.CSS.supports('backdrop-filter', 'url(#filter)')) return;
+    if (!chromium || !view.CSS.supports('backdrop-filter', 'url(#filter)')) return removeNavigation;
 
     const opaque = view.matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
     const svg = svgNode(doc, 'svg', { width: 0, height: 0, 'aria-hidden': 'true' });
@@ -121,6 +158,7 @@ export default function ({ parentElement }) {
         resize.disconnect();
         view.cancelAnimationFrame(frame);
         opaque.removeEventListener('change', reconcile);
+        removeNavigation();
         for (const element of filters.keys()) element.style.removeProperty('--aw-lens');
         svg.remove();
     };
