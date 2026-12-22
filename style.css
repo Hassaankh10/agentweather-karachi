@@ -273,3 +273,43 @@
     .aw-stat { transition:none }
     .aw-stat:hover { transform:none }
 }
+
+/* The scene follows Karachi time across all four tabs. */
+.stApp:has(.aw-head[data-phase="dawn"]) {
+    background:radial-gradient(ellipse at 12% 8%, #ffe2c7, transparent 55%),
+               radial-gradient(ellipse at 82% 12%, #d8c9f2, transparent 63%),
+               linear-gradient(150deg, #f1d9eb, #d8ebf5);
+}
+.stApp:has(.aw-head[data-phase="dusk"]) {
+    background:radial-gradient(ellipse at 9% 10%, #ffd2b7, transparent 58%),
+               radial-gradient(ellipse at 83% 12%, #bdace4, transparent 62%),
+               linear-gradient(155deg, #f6d8dd, #d1cee9 62%, #badbe7);
+}
+.stApp:has(.aw-head[data-phase="night"]) {
+    background:radial-gradient(ellipse at 15% 5%, #9fbce1, transparent 58%),
+               radial-gradient(ellipse at 90% 13%, #a89ed9, transparent 63%),
+               linear-gradient(150deg, #bdcce7, #c5c5e7 55%, #a8cbdc);
+}
+.stApp:has(.aw-head[data-phase]) { background-attachment:fixed }
+.aw-hero[data-scene="night"] .aw-art { background-position:center 54% }
+
+.st-key-aw_hour_preview [data-testid="stSlider"],
+.stApp [data-testid="stSegmentedControl"] {
+    background:var(--control-fill); border-radius:23px;
+    box-shadow:var(--control-shadow);
+    padding:7px 14px;
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+    .st-key-aw_hour_preview [data-testid="stSlider"],
+    .stApp [data-testid="stSegmentedControl"] { background:var(--control-solid) }
+}
+
+@media (not (prefers-reduced-transparency:reduce)) and (not (prefers-contrast:more)) {
+    .stApp .stTabs [role="tablist"][style*="--aw-lens"],
+    [data-testid="stSelectbox"] [role="group"][style*="--aw-lens"],
+    [data-testid="stSelectboxVirtualDropdown"][style*="--aw-lens"],
+    .st-key-aw_hour_preview [data-testid="stSlider"][style*="--aw-lens"],
+    .stApp [data-testid="stSegmentedControl"][style*="--aw-lens"] {
+        backdrop-filter:var(--aw-lens) saturate(140%) blur(3px);
+    }
+}

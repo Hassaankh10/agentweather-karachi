@@ -1,0 +1,127 @@
+const controls = [
+    '.stTabs [role="tablist"]',
+    '[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"])',
+    '[data-testid="stSelectboxVirtualDropdown"]',
+    '[data-testid="stSegmentedControl"]',
+    '.st-key-aw_hour_preview [data-testid="stSlider"]',
+].join(',');
+
+const svgNS = 'http://www.w3.org/2000/svg';
+
+function svgNode(doc, tag, attributes = {}) {
+    const element = doc.createElementNS(svgNS, tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
+}
+
+// Sample further inward along the rounded rectangle's normal within its rim.
+function displacement(doc, width, height, radius, rim) {
+    const canvas = doc.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    const map = ctx.createImageData(width, height);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const cx = x + .5 - width / 2;
+            const cy = y + .5 - height / 2;
+            const dx = Math.abs(cx) - width / 2 + radius;
+            const dy = Math.abs(cy) - height / 2 + radius;
+            const cornerX = Math.max(0, dx);
+            const cornerY = Math.max(0, dy);
+            const corner = Math.hypot(cornerX, cornerY);
+            const depth = radius - corner - Math.min(0, Math.max(dx, dy));
+            const strength = (1 - Math.max(0, Math.min(1, depth / rim))) ** 2;
+            const nx = corner ? cornerX / corner : Number(dx > dy);
+            const ny = corner ? cornerY / corner : Number(dy >= dx);
+            const pixel = (y * width + x) * 4;
+            map.data[pixel] = 128 - 127 * Math.sign(cx) * nx * strength;
+            map.data[pixel + 1] = 128 - 127 * Math.sign(cy) * ny * strength;
+            map.data[pixel + 2] = 128;
+            map.data[pixel + 3] = 255;
+        }
+    }
+    ctx.putImageData(map, 0, 0);
+    return canvas.toDataURL();
+}
+
+export default function ({ parentElement }) {
+    const doc = parentElement.ownerDocument;
+    const view = doc.defaultView;
+    const chromium = view.navigator.userAgentData?.brands.some(({ brand }) => /Chromium/.test(brand));
+    if (!chromium || !view.CSS.supports('backdrop-filter', 'url(#filter)')) return;
+
+    const opaque = view.matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+    const svg = svgNode(doc, 'svg', { width: 0, height: 0, 'aria-hidden': 'true' });
+    svg.style.position = 'absolute';
+    const defs = svgNode(doc, 'defs');
+    svg.append(defs);
+    doc.body.append(svg);
+    const filters = new Map();
+    let frame = 0;
+    let count = 0;
+    const prefix = 'aw-lens-' + view.crypto.randomUUID();
+
+    const resize = new view.ResizeObserver(entries => {
+        for (const { target } of entries) {
+            const { width, height } = target.getBoundingClientRect();
+            const w = Math.round(width);
+            const h = Math.round(height);
+            if (w < 8 || h < 8 || opaque.matches) continue;
+            const filter = filters.get(target);
+            if (!filter) continue;
+            const r = Math.min(parseFloat(view.getComputedStyle(target).borderTopLeftRadius) || 16, w / 2, h / 2);
+            const rim = Math.max(4, Math.min(15, r * .65, h * .28));
+            filter.setAttribute('width', w);
+            filter.setAttribute('height', h);
+            filter.replaceChildren(
+                svgNode(doc, 'feImage', {
+                    href: displacement(doc, w, h, r, rim), x: 0, y: 0, width: w, height: h, result: 'rim',
+                }),
+                svgNode(doc, 'feDisplacementMap', {
+                    in: 'SourceGraphic', in2: 'rim', scale: 2 * rim, xChannelSelector: 'R', yChannelSelector: 'G',
+                }),
+            );
+            target.style.setProperty('--aw-lens', `url(#${filter.id})`);
+        }
+    });
+
+    function reconcile() {
+        frame = 0;
+        const active = new Set(opaque.matches ? [] : doc.querySelectorAll(controls));
+        for (const [element, filter] of filters) {
+            if (active.has(element)) continue;
+            resize.unobserve(element);
+            element.style.removeProperty('--aw-lens');
+            filter.remove();
+            filters.delete(element);
+        }
+        for (const element of active) {
+            if (filters.has(element)) continue;
+            const filter = svgNode(doc, 'filter', {
+                id: `${prefix}-${++count}`, x: 0, y: 0, filterUnits: 'userSpaceOnUse',
+                'color-interpolation-filters': 'sRGB',
+            });
+            defs.append(filter);
+            filters.set(element, filter);
+            resize.observe(element);
+        }
+    }
+
+    const observer = new view.MutationObserver(records => {
+        if (!frame && records.some(record => !svg.contains(record.target))) {
+            frame = view.requestAnimationFrame(reconcile);
+        }
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
+    opaque.addEventListener('change', reconcile);
+    reconcile();
+    return () => {
+        observer.disconnect();
+        resize.disconnect();
+        view.cancelAnimationFrame(frame);
+        opaque.removeEventListener('change', reconcile);
+        for (const element of filters.keys()) element.style.removeProperty('--aw-lens');
+        svg.remove();
+    };
+}

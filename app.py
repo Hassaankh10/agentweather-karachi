@@ -2,6 +2,7 @@
 import base64
 import json
 from html import escape
+from functools import lru_cache
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -122,8 +123,24 @@ logo = icon('''<svg width="25" height="25" viewBox="0 0 24 24">
 <path fill="#dfe8ff" stroke="#0066cc" d="M8 21a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1-1 8Z"/></svg>''')
 
 
+def phase_at(hour):
+    if 5 <= hour < 8:
+        return "dawn"
+    if 8 <= hour < 17:
+        return "day"
+    if 17 <= hour < 20:
+        return "dusk"
+    return "night"
+
+
+@lru_cache(maxsize=3)
+def skyline(phase):
+    variant = {"dawn": "-twilight", "dusk": "-twilight", "night": "-night"}.get(phase, "")
+    return base64.b64encode((ROOT / f"karachi{variant}.jpg").read_bytes()).decode()
+
+
 @st.fragment(run_every="2m")
-def freshness():
+def freshness(phase, previewing):
     # JSON-only deployments must also update sessions that are already open.
     try:
         updated = load("latest.json")["issued_at"]
@@ -133,7 +150,9 @@ def freshness():
         st.rerun()
     stale = not 0 <= (datetime.now(timezone.utc) - issue).total_seconds() < 7200
     stamp = issue.astimezone(PKT)
-    st.html(f'<div class="aw-head"><div class="aw-brand"><div class="aw-logo">{logo}</div>'
+    if not previewing and phase_at(datetime.now(PKT).hour) != phase:
+        st.rerun()
+    st.html(f'<div class="aw-head" data-phase="{phase}"><div class="aw-brand"><div class="aw-logo">{logo}</div>'
             f'<div>AgentWeather<small>Karachi, Pakistan</small></div></div>'
             f'<div class="aw-stamp {"old" if stale or not updated else ""}">Issued {stamp:%d %b · %H:%M} PKT</div></div>')
     if not updated:
@@ -142,26 +161,37 @@ def freshness():
         st.warning("Stale forecast · Check the issue time before using these predictions.")
 
 
-freshness()
+previewing = st.session_state.get("preview_enabled", False)
+target = hours.index[st.session_state.get("preview_hour", 0) if previewing else 0]
+phase = phase_at((target if previewing else datetime.now(PKT)).hour)
+freshness(phase, previewing)
 forecast, activity, explorer, models = st.tabs([":material/partly_cloudy_day: Forecast",
     ":material/smart_toy: Agent activity", ":material/database: Data explorer", ":material/monitoring: Model insights"])
 
 with forecast:
-    first = hours.iloc[0]
+    first = hours.loc[target]
     temp = hours.temperature_c
     aqi = round(first.aqi)
     air = next((e for e in data["alerts"] if e["hazard"] == "air_quality"
-                and datetime.fromisoformat(e["first_target_at"]) == hours.index[0]), None)
+                and datetime.fromisoformat(e["first_target_at"]) <= target <= datetime.fromisoformat(e["last_target_at"])), None)
     severity = air["severity"] if air else "normal"
     air_tag = badge(f"Air quality {severity} · PM₂.₅ AQI {aqi}", severity)
-    sky = base64.b64encode((ROOT / "karachi.jpg").read_bytes()).decode()
+    sky = skyline(phase)
+    forecast_label = "Preview" if previewing else "Forecast"
     rain = "Rain likely" if first.rain_occurrence >= 70 else "Low rain chance" if first.rain_occurrence < 25 else "Possible rain"
     st.html(f"""<div class="aw-between"><div><h1 class="aw-title large">Karachi, Pakistan</h1>
-        <div class="aw-muted">24-hour autonomous forecast · Next hour {hours.index[0]:%H:%M} PKT</div></div>{air_tag}</div>
-        <article class="aw-panel aw-hero"><div class="aw-hero-copy"><small>Forecast for {hours.index[0]:%d %b · %H:%M} PKT</small>
+        <div class="aw-muted">24-hour autonomous forecast · {forecast_label} for {target:%H:%M} PKT</div></div>{air_tag}</div>
+        <article class="aw-panel aw-hero" data-scene="{phase}"><div class="aw-hero-copy"><small>{forecast_label} for {target:%d %b · %H:%M} PKT</small>
         <div class="aw-value">{first.temperature_c:.1f}°C<span>{rain}</span></div>
         <div class="aw-muted">24h high <strong>{temp.max():.1f}°</strong>　·　Low <strong>{temp.min():.1f}°</strong></div></div>
         <div class="aw-art" style="background-image:url(data:image/jpeg;base64,{sky})"></div></article>""")
+    with st.expander("Preview all 24 hours", icon=":material/schedule:"):
+        with st.container(key="aw_hour_preview"):
+            enabled = st.toggle("Preview a forecast hour", key="preview_enabled",
+                                help="Switch off to return to Karachi’s current time of day.")
+            st.select_slider("Forecast hour (PKT)", options=list(range(24)),
+                             format_func=lambda index: hours.index[index].strftime("%d %b · %H:%M"),
+                             key="preview_hour", disabled=not enabled)
     direction = "N NE E SE S SW W NW".split()[int((first.wind_deg + 22.5) // 45) % 8]
     cards = [
         card("Humidity", f"{first.humidity_pct:.0f}%", f"24h range {hours.humidity_pct.min():.0f}–{hours.humidity_pct.max():.0f}%"),
@@ -312,3 +342,8 @@ with models:
 st.caption("Weather · OpenWeather and NOAA  /  PM₂.₅ NowCast · [PAQI via Hawanama](https://hawanama.org) and OpenAQ  /  "
            "Hourly rainfall labels and UV estimates adapted from [Open-Meteo](https://open-meteo.com/) "
            "and Copernicus ERA5 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
+
+
+# The mounted component registers a browser-side SVG displacement filter.
+st.components.v2.component("agentweather_refraction", html='<span hidden></span>',
+                           js=(ROOT / "refraction.js").read_text())(key="aw_refraction")
