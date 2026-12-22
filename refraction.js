@@ -2,7 +2,7 @@ const controls = [
     '.stTabs [role="tablist"]',
     '[data-testid="stSelectbox"] [role="group"]:has(> [role="combobox"])',
     '[data-testid="stSelectboxVirtualDropdown"]',
-    '[data-testid="stSegmentedControl"]',
+    '[data-testid="stButtonGroup"] [role="radiogroup"]',
     '.st-key-aw_hour_preview [data-testid="stSlider"]',
 ].join(',');
 

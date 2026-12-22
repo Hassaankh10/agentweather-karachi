@@ -130,7 +130,7 @@
     color:#004e9f;
 }
 [data-testid="stSelectboxVirtualDropdown"] [role="option"] [data-item-hl] { color:inherit }
-.stApp [data-testid="stSegmentedControl"] button { min-height:44px; min-width:44px; border-radius:24px; font-size:13px }
+.stApp [data-testid="stButtonGroup"] [role="radiogroup"] button { min-height:44px; min-width:44px; border-radius:24px; font-size:13px }
 /* One frosted surface per panel keeps nested controls and tables legible. */
 .stApp :is(.aw-panel, .aw-stat, .aw-window, .aw-scroll, [class*="st-key-awcard"]) {
     border-radius:var(--pane-radius, 24px);
@@ -238,7 +238,7 @@
 .stApp .st-key-awcard_hourly .aw-scroll th { white-space:normal }
 
 .stApp .stTabs [role="tab"]:active,
-.stApp [data-testid="stSegmentedControl"] button:active,
+.stApp [data-testid="stButtonGroup"] [role="radiogroup"] button:active,
 .aw-window summary:active { background:#dce5f4 }
 .aw-window summary { min-height:44px }
 .aw-stamp.old { background:#fff4df }
@@ -294,14 +294,15 @@
 .aw-hero[data-scene="night"] .aw-art { background-position:center 54% }
 
 .st-key-aw_hour_preview [data-testid="stSlider"],
-.stApp [data-testid="stSegmentedControl"] {
+.stApp [data-testid="stButtonGroup"] [role="radiogroup"] {
     background:var(--control-fill); border-radius:23px;
     box-shadow:var(--control-shadow);
     padding:7px 14px;
 }
+.stApp [data-testid="stButtonGroup"] [role="radiogroup"] { width:fit-content; max-width:100%; padding:4px }
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
     .st-key-aw_hour_preview [data-testid="stSlider"],
-    .stApp [data-testid="stSegmentedControl"] { background:var(--control-solid) }
+    .stApp [data-testid="stButtonGroup"] [role="radiogroup"] { background:var(--control-solid) }
 }
 
 @media (not (prefers-reduced-transparency:reduce)) and (not (prefers-contrast:more)) {
@@ -309,7 +310,7 @@
     [data-testid="stSelectbox"] [role="group"][style*="--aw-lens"],
     [data-testid="stSelectboxVirtualDropdown"][style*="--aw-lens"],
     .st-key-aw_hour_preview [data-testid="stSlider"][style*="--aw-lens"],
-    .stApp [data-testid="stSegmentedControl"][style*="--aw-lens"] {
+    .stApp [data-testid="stButtonGroup"] [role="radiogroup"][style*="--aw-lens"] {
         backdrop-filter:var(--aw-lens) saturate(140%) blur(3px);
     }
 }
