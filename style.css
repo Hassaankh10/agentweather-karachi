@@ -110,8 +110,10 @@
 .aw-hero .aw-value { font:600 clamp(56px, 5vw, 88px)/1.05 var(--display); letter-spacing:-1.2px; gap:16px }
 .aw-hero .aw-value span { font:600 16px/22px var(--body); letter-spacing:0; color:var(--muted) }
 .aw-hero strong { color:var(--ink) }
-.aw-art { background-position:center 60%; background-size:cover; min-height:180px }
-.aw-art::before { content:""; display:block; height:100%; background:linear-gradient(90deg, #f2f6ff 0%, #eef5ff55 17%, transparent 40%) }
+.aw-art {
+    background-position:center 60%; background-size:cover; min-height:180px;
+    mask-image:linear-gradient(90deg, transparent, #000 35%);
+}
 .aw-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px }
 .aw-grid.stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
 .aw-stat { padding:clamp(16px, 1.65vw, 28px); --pane-radius:20px; transition:box-shadow .15s,transform .15s }
@@ -167,8 +169,7 @@
     .aw-hero { grid-template-columns:1fr; min-height:0 }
     .aw-hero-copy { padding:22px 20px 0; gap:8px }
     .aw-hero .aw-value { font-size:44px }
-    .aw-art { min-height:155px }
-    .aw-art::before { background:linear-gradient(#f2f6ff,transparent 34%) }
+    .aw-art { min-height:155px; mask-image:linear-gradient(transparent, #000 32%) }
     .stApp [class*="st-key-awcard"], .aw-panel:not(.aw-hero) { padding:16px }
     .aw-title.large, .stApp [data-testid="stHeading"] h1 { font-size:25px }
     .aw-window time { order:3; width:100%; font-size:11px }
