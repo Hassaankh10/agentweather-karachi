@@ -14,7 +14,7 @@
     font: 14px/1.5 var(--body);
 }
 .stMainBlockContainer { max-width:1160px; padding:0 32px 32px }
-.stApp [data-testid="stHeader"] { background:transparent; height:0 }
+.stApp:has([data-testid="stHeader"] button) .stMainBlockContainer { padding-top:60px }
 .stApp [data-testid="stToolbar"] { top:0 }
 .stApp [data-testid="stMarkdownContainer"] p, .stApp [data-baseweb="select"] * { font-family:var(--body) }
 .stApp [data-testid="stCaptionContainer"] p { font-size:13px; line-height:1.5; color:var(--muted) }
@@ -142,8 +142,6 @@
     @keyframes aw-in { from { opacity:0; transform:translateY(8px) } }
 }
 
-/* Leave room for Community Cloud's Fork and source controls. */
-@media(max-width:1319px) {
-    .stApp:has([data-testid="stHeader"] button) .stMainBlockContainer { padding-top:48px }
-    .stApp [data-testid="stHeader"]:has(button) { height:48px; background:#f9f9ff }
-}
+/* Keep all nine columns visible on desktop, including the UV index. */
+.stApp .st-key-awcard_hourly .aw-scroll :is(th,td) { padding:10px 6px; font-size:12px }
+.stApp .st-key-awcard_hourly .aw-scroll th { white-space:normal }

@@ -234,6 +234,12 @@ with activity:
         st.html("".join(windows))
     heading("Report calls and failures", "Skipped means no new report was due. Failed or unconfigured calls use the deterministic fallback.")
     calls = pd.DataFrame(data["activity"])
+    recorded = pd.DatetimeIndex(pd.to_datetime(calls.time, utc=True)).unique()
+    missing = pd.date_range(recorded.min(), issue, freq="h").difference(recorded)
+    if len(missing):
+        st.caption(f"{len(missing)} hours missing from the displayed history. Latest missing issue · "
+                   f"{local(missing.max().isoformat())} PKT. "
+                   "The failure count only covers recorded agent errors.")
     calls["time"] = calls.time.map(local)
     calls["latency_ms"] = calls.latency_ms.astype("Int64")
     table(calls.rename(columns={"time": "Issue (PKT)", "alerts": "Alerts", "events": "Events",
