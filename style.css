@@ -8,8 +8,15 @@
     --display: 'Red Hat Display', sans-serif;
     --body: Commissioner, sans-serif;
     --mono: 'Red Hat Mono', monospace;
-    --shadow: 0 2px 3px #191c2208, 0 1px 1px #191c2206;
-    background: #f9f9ff;
+    --shadow: 0 1px 2px #1d25330d, 0 6px 20px #1d25330b;
+    --glass: rgba(252, 252, 254, .78);
+    --glass-solid: #eef0f6;
+    --glass-rim: linear-gradient(135deg, #fffffff5, #ffffff25 45%, #ffffffa0);
+    --glass-shadow: 0 8px 24px #26334f1a, 0 1px 3px #26334f14;
+    background:
+        radial-gradient(850px 450px at 18% 0%, #e4effc, transparent 72%),
+        radial-gradient(760px 420px at 88% 4%, #eae8fa, transparent 70%),
+        #f4f5fa;
     color: var(--ink);
     font: 14px/1.5 var(--body);
 }
@@ -27,7 +34,7 @@
 }
 .aw-head, .aw-between, .aw-summary { justify-content:space-between }
 .aw-between, .aw-value, .aw-summary { flex-wrap:wrap }
-.aw-head { height:64px; border-bottom:1px solid var(--edge) }
+.aw-head { height:64px; border-bottom:.5px solid #3c3c4321 }
 .aw-brand { font:600 16px/1.2 var(--display); gap:12px }
 .aw-brand small { display:block; color:var(--muted); font:400 12px/1.4 var(--body) }
 .aw-logo { display:grid; place-items:center; width:36px; height:36px; background:#06c; border-radius:12px }
@@ -36,15 +43,26 @@
 .aw-stamp::before { content:""; display:block; width:8px; height:8px; border-radius:100%; background:#1a7f37 }
 .aw-stamp.old::before { background:#b45309 }
 .stApp .stTabs [role="tablist"] {
-    margin:auto; background:#ecedf6; width:fit-content; max-width:100%; border:1px solid #c1c6d599;
-    padding:4px; border-radius:40px; gap:4px;
+    position:sticky; top:8px; z-index:3;
+    margin-inline:auto; width:fit-content; max-width:100%;
+    padding:4px; border-radius:30px; gap:4px;
+    background:var(--glass); border:.5px solid #52647b24;
+    -webkit-backdrop-filter:saturate(180%) blur(28px);
+    backdrop-filter:saturate(180%) blur(28px);
+    box-shadow:var(--glass-shadow);
+}
+.stApp:has([data-testid="stHeader"] button) .stTabs [role="tablist"] { top:64px }
+.stApp .stTabs [role="tablist"]::before {
+    content:""; position:absolute; inset:0; border-radius:inherit; padding:1px;
+    background:var(--glass-rim); pointer-events:none;
+    mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .stApp .stTabs [role="tab"] {
-    height:32px; padding:0 15px; border-radius:24px; color:var(--muted); white-space:nowrap;
+    height:44px; min-width:44px; padding:0 15px; border-radius:24px; color:var(--muted); white-space:nowrap;
 }
 .stApp .stTabs [role="tab"] p { font:500 14px/20px var(--body) }
 .stApp .stTabs [role="tab"]:hover { background:#ffffff90; color:var(--blue) }
-.stApp .stTabs [role="tab"][aria-selected="true"] { color:var(--blue); background:white; box-shadow:0 1px 4px #191c221c }
+.stApp .stTabs [role="tab"][aria-selected="true"] { color:var(--blue); background:white; box-shadow:0 2px 6px #191c2220, inset 0 0 0 .5px #53637d24 }
 /* The selected pill supplies the active state in both Streamlit tab implementations. */
 .stApp .stTabs [role="tablist"]::after { content:none }
 .stApp .stTabs .react-aria-SelectionIndicator,
@@ -53,13 +71,13 @@
 .stApp .stTabs [role="tab"]:focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
 .stApp [role="tabpanel"] { padding-top:28px }
 .stApp [role="tabpanel"] > div > [data-testid="stVerticalBlock"] { gap:22px }
-.stApp [data-baseweb="select"] > div { background:#fff; border:1px solid var(--edge); border-radius:10px }
+.stApp [data-baseweb="select"] > div { min-height:44px; background:#f2f4fa; border:.5px solid #52647b40; border-radius:14px }
 .stApp [data-baseweb="select"]:focus-within > div { outline:2px solid #06c }
 .stApp [data-baseweb="select"] [role="combobox"] { font-size:16px }
-.stApp [data-testid="stSegmentedControl"] button { border-radius:24px; font-size:13px }
+.stApp [data-testid="stSegmentedControl"] button { min-height:44px; min-width:44px; border-radius:24px; font-size:13px }
 .aw-panel, .aw-stat, .aw-window, .aw-scroll, .stApp [data-testid="stVerticalBlockBorderWrapper"] > div[style*="border: 1px"],
 .stApp [class*="st-key-awcard"] {
-    border-radius:20px; border:1px solid var(--edge); background:#fff; box-shadow:var(--shadow);
+    border-radius:22px; border:.5px solid var(--edge); background:#fff; box-shadow:var(--shadow);
 }
 .stApp [class*="st-key-awcard"], .aw-panel { padding:24px }
 .aw-muted { font:400 14px/21px var(--body); color:var(--muted); margin-top:3px }
@@ -73,7 +91,7 @@
     margin-top:16px; padding:0;
 }
 .aw-hero-copy { display:grid; align-content:center; padding:32px; gap:10px }
-.aw-hero small { font:500 12px/16px var(--body); letter-spacing:.08em; color:var(--muted); text-transform:uppercase }
+.aw-hero small { font:500 12px/16px var(--body); color:var(--muted) }
 .aw-hero .aw-value { font:600 56px/1.1 var(--display); letter-spacing:-1.2px; gap:16px }
 .aw-hero .aw-value span { font:600 16px/22px var(--body); letter-spacing:0; color:var(--muted) }
 .aw-hero strong { color:var(--ink) }
@@ -113,7 +131,7 @@
 
 @media(min-width:1100px) {
     .stApp:has(.aw-stamp:not(.old)) .stTabs [role="tablist"] {
-        position:relative; z-index:2; margin-top:-69px; margin-bottom:11px;
+        margin-top:-75px; margin-bottom:5px;
     }
 }
 @media(max-width:1099px) {
@@ -123,9 +141,9 @@
 @media(max-width:700px) {
     .stMainBlockContainer { padding:0 15px 24px }
     .aw-brand { gap:6px; font-size:14px }
-    .aw-stamp { text-align:center; font-size:10px; padding:5px 7px; gap:4px }
+    .aw-stamp { text-align:center; font-size:11px; padding:5px 7px; gap:4px }
     .aw-logo { width:30px; height:30px; border-radius:10px }
-    .stApp .stTabs [role="tablist"] { display:grid; width:100%; grid-template-columns:1fr 1fr; border-radius:18px }
+    .stApp .stTabs [role="tablist"] { display:grid; width:100%; grid-template-columns:1fr 1fr; border-radius:28px }
     .stApp .stTabs [role="tab"] { padding:0 5px; justify-content:center }
     .stApp .stTabs [role="tab"] p { font-size:13px }
     .aw-grid, .aw-grid.stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
@@ -150,3 +168,30 @@
 /* Keep all nine columns visible on desktop, including the UV index. */
 .stApp .st-key-awcard_hourly .aw-scroll :is(th,td) { padding:10px 6px; font-size:12px }
 .stApp .st-key-awcard_hourly .aw-scroll th { white-space:normal }
+
+.stApp .stTabs [role="tab"]:active,
+.stApp [data-testid="stSegmentedControl"] button:active,
+.stApp [data-baseweb="select"] > div:active,
+.aw-window summary:active { background:#dce5f4 }
+.aw-window summary { min-height:44px }
+.aw-stamp.old { background:#fff4df }
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    .stApp .stTabs [role="tablist"] { background:var(--glass-solid) }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+    .stApp .stTabs [role="tablist"] {
+        background:var(--glass-solid);
+        -webkit-backdrop-filter:none;
+        backdrop-filter:none;
+    }
+}
+@media (prefers-contrast:more) {
+    .stApp { --muted:#272b33; --edge:#737884; --blue:#003f82 }
+    .stApp .stTabs [role="tablist"] { border-color:var(--edge) }
+    .stApp .stTabs [role="tab"][aria-selected="true"] { box-shadow:inset 0 0 0 1px var(--blue) }
+}
+@media (prefers-reduced-motion:reduce) {
+    .aw-stat { transition:none }
+    .aw-stat:hover { transform:none }
+}
