@@ -171,7 +171,8 @@ def freshness(phase, previewing):
 
 
 previewing = st.session_state.get("preview_enabled", False)
-target = hours.index[st.session_state.get("preview_hour", 0) if previewing else 0]
+preview_hour = max(0, min(len(hours) - 1, st.session_state.get("aw_hour_timeline", {}).get("hour", 0) or 0))
+target = hours.index[preview_hour if previewing else 0]
 scene_time = target if previewing else datetime.now(PKT)
 phase = phase_at(scene_time)
 solar = solar_times(scene_time.date())
@@ -194,6 +195,107 @@ navigation = st.components.v2.component(
 if isinstance(navigation.navigate, int) and 0 <= navigation.navigate < len(tab_labels):
     st.session_state.aw_page = tab_labels[navigation.navigate]
 forecast, activity, explorer, models = st.tabs(tab_labels, key="aw_page", on_change="rerun")
+
+
+# Keep the drag in the browser; send only the committed hour to Streamlit.
+hour_timeline = st.components.v2.component(
+    "agentweather_hour_timeline",
+    html='''<div class="timeline">
+        <div class="timeline-top"><label for="hour">Forecast hour (PKT)</label>
+            <output for="hour" class="selected-hour"></output></div>
+        <input id="hour" type="range" min="0" max="23" step="1"
+            aria-describedby="timeline-help">
+        <div class="timeline-scale" aria-hidden="true"></div>
+        <small id="timeline-help">Drag or use arrow keys · Release to update the forecast</small>
+    </div>''',
+    css='''
+        .timeline { box-sizing:border-box; padding:12px 14px 10px; border-radius:19px;
+            background:#f5f8fddd; border:1px solid #dce4f1; color:#26374e;
+            font:inherit; --progress:0%; --accent:#0066cc; --track:#ced9e8 }
+        .timeline-top { display:flex; align-items:baseline; justify-content:space-between;
+            gap:8px; font-size:13px; font-weight:600; flex-wrap:wrap }
+        .selected-hour { color:#004e9f; font-variant-numeric:tabular-nums; }
+        input { appearance:none; -webkit-appearance:none; display:block; width:100%; margin:3px 0 0;
+            height:36px; background:transparent; cursor:ew-resize; touch-action:pan-y }
+        input::-webkit-slider-runnable-track { height:8px; border-radius:999px;
+            background:linear-gradient(90deg,var(--accent) var(--progress),var(--track) var(--progress)) }
+        input::-moz-range-track { height:8px; border-radius:999px;
+            background:linear-gradient(90deg,var(--accent) var(--progress),var(--track) var(--progress)) }
+        input::-webkit-slider-thumb { appearance:none; -webkit-appearance:none;
+            width:22px; height:22px; margin-top:-7px; border-radius:50%; background:white;
+            border:2px solid var(--accent); box-shadow:0 2px 6px #004e9f38 }
+        input::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:white;
+            border:2px solid var(--accent); box-shadow:0 2px 6px #004e9f38 }
+        input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; border-radius:12px }
+        input:disabled { cursor:default; opacity:.55 }
+        .timeline-scale { position:relative; margin:0 11px; height:27px; }
+        .tick { position:absolute; width:1px; height:5px; background:#8292aa; }
+        .tick.major { height:9px; background:#526780 }
+        .tick-label { position:absolute; top:12px; transform:translateX(-50%);
+            font-size:10px; font-variant-numeric:tabular-nums; color:#526780; white-space:nowrap }
+        .tick-label.first { transform:none }
+        .tick-label.last { transform:translateX(-100%) }
+        #timeline-help { display:block; color:#526780; font-size:11px; margin-top:5px }
+        @media (max-width:400px) { .timeline { padding-inline:10px } .tick-label { font-size:9px } }
+        @media (prefers-contrast:more) { .timeline { background:white; border-color:#737884; --track:#b5c0cf } }
+    ''',
+    js='''export default function ({parentElement, data, setStateValue}) {
+        const root = parentElement.querySelector('.timeline');
+        const slider = root.querySelector('input');
+        const output = root.querySelector('output');
+        const scale = root.querySelector('.timeline-scale');
+        const doc = root.ownerDocument;
+        const view = doc.defaultView;
+        const last = data.hours.length - 1;
+        slider.max = last;
+        slider.value = data.selected;
+        slider.disabled = !data.enabled;
+        scale.replaceChildren();
+        data.hours.forEach((hour, i) => {
+            const major = i === 0 || i === last || i % 6 === 0;
+            const left = (i / last * 100) + '%';
+            const tick = doc.createElement('span');
+            tick.className = 'tick' + (major ? ' major' : '');
+            tick.style.left = left;
+            scale.append(tick);
+            if (major) {
+                const label = doc.createElement('span');
+                label.className = 'tick-label' + (i === 0 ? ' first' : i === last ? ' last' : '');
+                label.style.left = left;
+                label.textContent = hour.time;
+                scale.append(label);
+            }
+        });
+        let frame = 0;
+        let committed = data.selected;
+        function paint() {
+            frame = 0;
+            const i = Number(slider.value);
+            const hour = data.hours[i];
+            root.style.setProperty('--progress', (i / last * 100) + '%');
+            output.textContent = hour.label + ' · ' + hour.temperature;
+            slider.setAttribute('aria-valuetext', hour.label + ' PKT');
+            if (!data.enabled) return;
+            const head = doc.querySelector('.aw-head');
+            const hero = doc.querySelector('.aw-hero');
+            if (head && head.dataset.phase !== hour.scene) head.dataset.phase = hour.scene;
+            if (hero && hero.dataset.scene !== hour.scene) hero.dataset.scene = hour.scene;
+        }
+        function input() { if (!frame) frame = view.requestAnimationFrame(paint); }
+        function change() {
+            const i = Number(slider.value);
+            if (i !== committed) { committed = i; setStateValue('hour', i); }
+        }
+        slider.addEventListener('input', input);
+        slider.addEventListener('change', change);
+        paint();
+        return () => {
+            view.cancelAnimationFrame(frame);
+            slider.removeEventListener('input', input);
+            slider.removeEventListener('change', change);
+        };
+    }''',
+)
 
 
 with forecast:
@@ -221,9 +323,14 @@ with forecast:
         with st.container(key="aw_hour_preview"):
             enabled = st.toggle("Preview a forecast hour", key="preview_enabled",
                                 help="Switch off to return to Karachi’s current time of day.")
-            st.select_slider("Forecast hour (PKT)", options=list(range(24)),
-                             format_func=lambda index: hours.index[index].strftime("%d %b · %H:%M"),
-                             key="preview_hour", disabled=not enabled)
+            hour_timeline(
+                key="aw_hour_timeline", default={"hour": 0}, on_hour_change=lambda: None,
+                data={"enabled": enabled, "selected": preview_hour, "hours": [
+                    {"time": hour.strftime("%H:%M"), "label": hour.strftime("%d %b · %H:%M"),
+                     "temperature": f"{row.temperature_c:.1f}°C", "scene": phase_at(hour)}
+                    for hour, row in hours.iterrows()
+                ]},
+            )
     direction = "N NE E SE S SW W NW".split()[int((first.wind_deg + 22.5) // 45) % 8]
     cards = [
         card("Humidity", f"{first.humidity_pct:.0f}%", f"24h range {hours.humidity_pct.min():.0f}–{hours.humidity_pct.max():.0f}%"),
